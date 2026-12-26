@@ -2,7 +2,7 @@
 
 {{shared/plain-words.md}}
 
-1. **What should we do now?** Open with the recommendation and immediate action. Follow with a one-screen snapshot in a `text` block. Translate the labels, keep 4–6 relevant rows, and leave out paths and links. For follow-ups, use one line per issue and its status.
+1. **What should we do now?** Open with the recommendation and its effect on users. When taking stock, give the intended benefit before the verdict and use the alternative below. Otherwise follow with a one-screen snapshot in a `text` block. Translate labels, keep 4–6 relevant rows, and leave out paths, links and internal codes. For follow-ups, use one line per issue and its status.
 
    ```text
    Snapshot · branch@head · scope
@@ -15,7 +15,7 @@
    Unchecked | evidence still needed
    ```
 
-2. **What would happen?** Give the evidence, including totals and locations, and the effect on this decision. Put minor findings in one line or omit them.
+2. **What would happen?** Give the evidence, including totals and locations, and the effect on this decision. For a stale project claim, quote the old line and give a corrected sentence supported by the records. Omit minor findings.
 3. **Which way forward?** Explain what to keep, change and test. For three or more options compare the call, benefit and risk in a short table. Explain below it.
 4. **What needs a decision?** Recommend one or two choices with cost, deliverable and reversal condition. Suggest which conclusions and reasons are worth recording. Give execution instructions only when requested or after a choice, for a single stage without placeholders.
 

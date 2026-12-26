@@ -1,6 +1,6 @@
 ---
 name: "clear-eyed-review"
-description: "Use when reviewing a PR, branch, plan, budget or follow-up before approval (复查、把关、现在呢), even if also asked to fix or commit. Review first. Skip edit-only requests, project-wide audits and paper reading."
+description: "Use whenever a user asks to review a change, check a fix, decide whether a PR is ready to merge, or judge a plan or budget before approval (复查、审一下、准备合并、看看能不能批、现在呢). Even if also asked to fix or commit, give a read-only report before editing. Skip edit-only requests, whole-project audits and paper reading."
 argument_hint: "<plan, PR/diff, @conversation, or follow-up>"
 display_name: "Clear-Eyed Review"
 short_description: "Focused read-only check for one PR, plan, or follow-up"

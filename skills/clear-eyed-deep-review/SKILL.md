@@ -21,8 +21,8 @@ Verify decisive claims in primary sources, even after an agent reports success. 
 
 - **Merge or ship.** Read the full diff, callers and production settings. Compare the path tested with the one that will run, including defaults, warnings, concurrency and retries.
 - **Approve work.** Walk through the plan, cost and acceptance check. Recount raw outcomes including crashes, timeouts, skips and dropped samples. Separate progress on the goal from proxy scores.
-- **Recheck.** Focus on the latest changes. Classify each earlier problem as fixed, hidden or unchanged and identify new regressions.
-- **Review direction or budget.** Read the project's direction file when present (often `docs/project/MAINLINE.md`). Check the intended benefit, claims, public measures, stopping conditions and ruled-out ideas against the project history. Quote any line you would change and propose replacement wording with evidence. The owner decides.
+- **Recheck.** Compare the previous and current behavior for each issue. Distinguish a verified code fix from an unrun test. Check the diff for settings that changed the risk even when the underlying bug stayed the same.
+- **Review direction or budget.** Read the project's direction file when present (often `docs/project/MAINLINE.md`). Check the intended benefit, claims, public measures, stopping conditions and ruled-out ideas against the project history. The owner decides.
 
 Keep looking after the first issue. Try to disprove each finding. Recompute from existing records when a quick read-only check settles it. Group shared causes but report every independent blocker. If the proposal fits, recommend approval without inventing conditions.
 
@@ -54,7 +54,7 @@ Aim for 1,500–2,800 Chinese characters or 1,000–1,900 English words excludin
 
 Write in the user's language for someone who hasn't seen the logs or your notes. Explain what a component does before naming it. Describe variants by their base and change. Use plain questions as headings, keep each point with its evidence, and leave out search narration and internal labels.
 
-1. **What should we do now?** Open with the recommendation and immediate action. Follow with a one-screen snapshot in a `text` block. Translate the labels, keep 4–6 relevant rows, and leave out paths and links. For follow-ups, use one line per issue and its status.
+1. **What should we do now?** Open with the recommendation and its effect on users. When taking stock, give the intended benefit before the verdict and use the alternative below. Otherwise follow with a one-screen snapshot in a `text` block. Translate labels, keep 4–6 relevant rows, and leave out paths, links and internal codes. For follow-ups, use one line per issue and its status.
 
    ```text
    Snapshot · branch@head · scope
@@ -67,7 +67,7 @@ Write in the user's language for someone who hasn't seen the logs or your notes.
    Unchecked | evidence still needed
    ```
 
-2. **What would happen?** Give the evidence, including totals and locations, and the effect on this decision. Put minor findings in one line or omit them.
+2. **What would happen?** Give the evidence, including totals and locations, and the effect on this decision. For a stale project claim, quote the old line and give a corrected sentence supported by the records. Omit minor findings.
 3. **Which way forward?** Explain what to keep, change and test. For three or more options compare the call, benefit and risk in a short table. Explain below it.
 4. **What needs a decision?** Recommend one or two choices with cost, deliverable and reversal condition. Suggest which conclusions and reasons are worth recording. Give execution instructions only when requested or after a choice, for a single stage without placeholders.
 

@@ -10,8 +10,8 @@
 
 - **Merge or ship.** Read the full diff, callers and production settings. Compare the path tested with the one that will run, including defaults, warnings, concurrency and retries.
 - **Approve work.** Walk through the plan, cost and acceptance check. Recount raw outcomes including crashes, timeouts, skips and dropped samples. Separate progress on the goal from proxy scores.
-- **Recheck.** Focus on the latest changes. Classify each earlier problem as fixed, hidden or unchanged and identify new regressions.
-- **Review direction or budget.** Read the project's direction file when present (often `docs/project/MAINLINE.md`). Check the intended benefit, claims, public measures, stopping conditions and ruled-out ideas against the project history. Quote any line you would change and propose replacement wording with evidence. The owner decides.
+- **Recheck.** Compare the previous and current behavior for each issue. Distinguish a verified code fix from an unrun test. Check the diff for settings that changed the risk even when the underlying bug stayed the same.
+- **Review direction or budget.** Read the project's direction file when present (often `docs/project/MAINLINE.md`). Check the intended benefit, claims, public measures, stopping conditions and ruled-out ideas against the project history. The owner decides.
 
 Keep looking after the first issue. Try to disprove each finding. Recompute from existing records when a quick read-only check settles it. Group shared causes but report every independent blocker. If the proposal fits, recommend approval without inventing conditions.
 

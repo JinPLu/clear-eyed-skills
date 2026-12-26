@@ -1,6 +1,6 @@
 ---
 name: "clear-eyed-reading"
-description: "Use when explaining a paper, preprint or technical article, or checking related work for a project decision (读论文、对比近邻). Skip full reproductions, translations, formal peer reviews and local code reviews."
+description: "Use when asked to read, explain or compare papers, preprints, local articles, PDFs or related work, including a project decision that depends on an outside claim (读这篇论文、帮我看原文、对照相关工作). Check the primary text even for a quick read. Skip full reproductions, translation alone, formal peer review and local code reviews."
 argument_hint: "<paper URL, arXiv id, DOI, local file, or neighbor papers to check>"
 display_name: "Clear-Eyed Reading"
 short_description: "De-hyped primary-text read for papers and neighbor checks"
