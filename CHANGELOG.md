@@ -6,6 +6,15 @@ A short, user-facing history of how **Clear-Eyed Skills** evolved from a paper-r
 
 ---
 
+## [v4.3.3](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.3) — 2026-12-27
+*Causal workflow ladder and five-slot research / system contribution alignment with Mainline v0.7.0.*
+
+- **Causal stage ordering & explicit slot reuse in review proposals:** Updated `review/core.md` (`clear-eyed-review` and `clear-eyed-deep-review`) so proposed next steps verify the ruler/contract and the zero-training or off-the-shelf ceiling on a clean substrate before proposing data, training or architecture work; research/hybrid proposals explicitly name which 1–2 of the five ordered slots (`Benchmark`, `Harness`, `Data infra`, `Training strategy`, `Model / interface design`) carry the real bet and mark the rest as explicit reuse (leaving native base architectures untouched instead of bolting on heads or multi-loss cocktails), while system proposals keep custom work to the 1–2 parts where mature tools or a short script fail.
+- **Regression coverage:** Added `review-causal-ladder-five-slots-no-trick-soup` to `evals/cases.yaml`.
+- **Tested:** `python3 scripts/sync_skills.py --check` (all 13 `unittest` invariants and `cases.yaml` checks) plus 16 companion dual-mode cross-host A/B trials with [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.7.0.
+
+---
+
 ## [v4.3.2](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.2) — 2026-12-27
 *First-principles direction review alignment with Mainline v0.6.0: primary-text paper clash checks and anti-retreat guidance.*
 

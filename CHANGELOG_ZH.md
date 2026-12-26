@@ -6,6 +6,15 @@
 
 ---
 
+## [v4.3.3](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.3) — 2026-12-27
+*协同 Mainline v0.7.0 对齐四阶因果递进流程与科研五槽位 / 工程双轨复查建议。*
+
+- **后续方案严格按因果阶梯与五槽位归因：** 更新 `review/core.md`（同步作用于 `clear-eyed-review` 与 `clear-eyed-deep-review`），要求复查给出的下一步先核清评测尺子/验收契约及干净底座上的免训练或成熟工具上限，再谈数据、训练或结构改动；科研与混合项目明确指出五大有序槽位（`Benchmark`、`Harness`、`Data infra`、`Training strategy`、`Model / interface design`）中哪 1–2 项承载核心假设、其余显式标为复用（如原生基座零新增头，杜绝拼多损失或硬挂模块），纯基准或奠基性 Harness 可独立成篇；纯工程系统项目则将自研限制在现成工具或短脚本失效的 1–2 处。
+- **回归用例：** `evals/cases.yaml` 新增 `review-causal-ladder-five-slots-no-trick-soup`。
+- **测试：** `python3 scripts/sync_skills.py --check`（全部 13 项单元测试与用例结构校验）通过，并与 [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.7.0 联合完成 16 轮科研/工程双轨跨宿主盲测验收。
+
+---
+
 ## [v4.3.2](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.2) — 2026-12-27
 *协同 Mainline v0.6.0 升级方向复查：锚定第一性原理瓶颈、一手原文去伪冲突与防防御性收窄。*
 
