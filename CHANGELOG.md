@@ -6,6 +6,15 @@ A short, user-facing history of how **Clear-Eyed Skills** evolved from a paper-r
 
 ---
 
+## [v4.3.2](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.2) — 2026-12-27
+*First-principles direction review alignment with Mainline v0.6.0: primary-text paper clash checks and anti-retreat guidance.*
+
+- **No abstract-level paper clash alarms or defensive shrinking in direction reviews:** Updated `review/core.md` (`clear-eyed-review` and `clear-eyed-deep-review`) so direction and stock-taking reviews anchor on the project's first-principles bottleneck in real use, verify any deciding outside paper in primary text with `clear-eyed-reading` (task, inputs, clock/tools, filtering, ablations), separate incomplete scouting or confounded failure denominators from a refuted thesis, and recommend open reuse of solved non-core parts rather than defensive scope-shrinking or stacking one module per critique.
+- **Regression coverage:** Added `review-direction-antiretreat-and-primary-clash` to `evals/cases.yaml`.
+- **Tested:** `python3 scripts/sync_skills.py --check` (all 13 `unittest` invariants and `cases.yaml` checks) plus 34 companion cross-host natural-language A/B trials alongside [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.6.0.
+
+---
+
 ## [v4.3.1](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.1) — 2026-12-27
 *Calibrated natural-language review triggers and read-only precedence from 57 cross-host A/B trials.*
 

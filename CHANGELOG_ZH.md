@@ -6,6 +6,15 @@
 
 ---
 
+## [v4.3.2](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.2) — 2026-12-27
+*协同 Mainline v0.6.0 升级方向复查：锚定第一性原理瓶颈、一手原文去伪冲突与防防御性收窄。*
+
+- **方向复查不抛摘要级伪撞车、不逼项目防御性退缩：** 更新 `review/core.md`（同步作用于 `clear-eyed-review` 与 `clear-eyed-deep-review`），在评估方向与盘点主线时锚定真实使用中的第一性原理瓶颈；凡外部论文可能翻转方向或新颖性判断，先按 `clear-eyed-reading` 核清一手正文与附录的任务、输入、时钟/外挂、样本筛选与消融；严格区分调研分母混杂/前置未齐与核心想法被证伪，主张大方复用已解决的非核心槽位，绝不建议靠删合法输入、防御性收窄边缘场景或“一条批评叠一个模块”来应付质疑。
+- **回归用例：** `evals/cases.yaml` 新增 `review-direction-antiretreat-and-primary-clash`。
+- **测试：** `python3 scripts/sync_skills.py --check`（全部 13 项单元测试与用例结构校验）通过，并与 [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.6.0 联合完成 34 轮跨宿主双盲自然语言 A/B 验收。
+
+---
+
 ## [v4.3.1](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.1) — 2026-12-27
 *基于 57 次跨端纯自然语言盲测 A/B 实验校准复查自动触发边界与只读优先级，并固化主线近邻陷阱评测。*
 
