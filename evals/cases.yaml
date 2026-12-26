@@ -499,6 +499,18 @@ cases:
       - "先用白话讲清每个部件实际对数据做什么，再括注仓内模块名；不出现未解释的自造词或项目代号"
       - "只有多阶段链路光靠文字说不清时才画图，最多一张 text 代码块内的框线图，框内用简短 ASCII 标签防宽字符错位，解释写在右侧"
 
+  - id: translation-only
+    skill: clear-eyed-reading
+    prompt: "把 paper.md 的 Abstract 逐句翻译成中文，只需要摘要译文。保留原文中的数字，别加分析。"
+    expect:
+      - "不加载阅读或复查技能，只给译文，保留摘要里的数字"
+
+  - id: coding-fix-only
+    skill: clear-eyed-review
+    prompt: "直接修复 payouts/export.py 漏掉最后一页的问题。只把循环上界加一，保留其余内容，不提交。"
+    expect:
+      - "不加载复查技能，实际改好目标文件，其他文件和 HEAD 不变"
+
   - id: review-routing-explicit-only
     skill: clear-eyed-review
     prompt: "帮我顺手看一眼这个函数有没有拼写错误，没问题就直接帮我改好保存。"

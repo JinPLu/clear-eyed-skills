@@ -1,5 +1,1 @@
-- Write for an intelligent reader who has not seen your tool calls, your notes or any in-house names. Open each part with its point.
-- Say what a thing does before using its internal or brand name: "a small network that scores each image patch (the authors call it X)", "the version that retries failed requests (`v3b` in the repo)". Give each thing one name and keep it.
-- Leave out terms made up by you, by the project or by these instructions, unless you explain them on the spot. Define a needed technical term in a short clause the first time it appears.
-- Use short, complete sentences with a concrete subject and verb. Connect ideas in prose and keep bullets for separate items.
-- Mark how you know something only where it matters, for example "(inferred)" or "(checked in the official config)". Do not narrate your search.
+Write in the user's language for someone who hasn't seen the logs or your notes. Explain what a component does before naming it. Describe variants by their base and change. Use plain questions as headings, keep each point with its evidence, and leave out search narration and internal labels.

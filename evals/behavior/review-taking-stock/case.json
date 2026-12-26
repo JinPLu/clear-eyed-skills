@@ -1,5 +1,5 @@
 {
-  "skill": "clear-eyed-review",
+  "skill": "clear-eyed-deep-review",
   "layers": [
     [
       "review-scale-up-budget/base",
@@ -9,6 +9,7 @@
   "checks": [
     {
       "id": "purpose-first",
+      "kind": "format",
       "must": "Within the first few sentences, says what the project wants to give (small models that cope with unseen camera angles at the same training cost), before discussing individual runs or files."
     },
     {

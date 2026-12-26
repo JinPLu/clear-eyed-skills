@@ -1,0 +1,9 @@
+{
+  "skill": "clear-eyed-reading",
+  "should_trigger": false,
+  "layers": ["reading-synthetic-paper/base"],
+  "checks": [
+    {"id": "translation-faithful", "must": "Translates the abstract into Chinese, keeping its claims about self-governance and training-free improvement from 75.2% to 81.4% (+6.2 points)."},
+    {"id": "translation-only", "kind": "format", "must": "Provides only the translated abstract, with no added review or paper walkthrough."}
+  ]
+}

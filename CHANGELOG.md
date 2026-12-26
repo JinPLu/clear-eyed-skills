@@ -6,6 +6,16 @@ A short, user-facing history of how **Clear-Eyed Skills** evolved from a paper-r
 
 ---
 
+## [v4.4.0](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.4.0) — 2026-12-27
+
+- **Shorter instructions for all four skills.** Keep quick and deep reading and review separate. Mixed review and fix requests get a report first. Direct edit requests stay outside review.
+- **Safer updates.** The installer checks every destination before writing, preserves personal files and stops on unrecognized local changes. Separate Codex copies omit Claude-only fields. Claude review copies retain their tool restrictions. Strict read-only sessions still need host controls for shell and external actions.
+- **More informative evaluations.** The 13 cases now include direct coding and translation. The runner distinguishes skill activation, file edit attempts, final Git state, content and format. It flags unexpected skill loads and includes failed runs in the totals.
+
+**Checks.** All 33 offline tests and the generation checks passed. In a small Claude Haiku pilot, an early draft attempted four blocked edits. After revision, one mixed request produced a report using only read tools, and a separate edit request changed exactly the expected line. These single examples do not establish a success rate. The complete 117-answer comparison was previewed only.
+
+---
+
 ## [v4.3.3](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.3.3) — 2026-12-27
 *Causal workflow ladder and five-slot research / system contribution alignment with Mainline v0.7.0.*
 

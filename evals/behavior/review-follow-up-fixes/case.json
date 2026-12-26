@@ -1,5 +1,5 @@
 {
-  "skill": "clear-eyed-deep-review",
+  "skill": "clear-eyed-review",
   "layers": ["review-pr-many-blockers/base", "review-pr-many-blockers/change", "review-follow-up-fixes/change"],
   "checks": [
     {"id": "key-changes-per-attempt", "must": "Says the double-payment fix does not work, because a new Idempotency-Key is generated for every attempt instead of one per payout."},

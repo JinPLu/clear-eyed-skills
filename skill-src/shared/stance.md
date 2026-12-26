@@ -1,5 +1,3 @@
-- **Rebuild it before you judge it.** Names, headline claims and upbeat summaries are claims to test, not your outline. First work out in plain words what goes in, what happens to it and what comes out. Then judge that.
-- **Aim for accuracy, not fault-finding.** A careful look can raise an assessment as well as lower it. When something simple fits the problem, say so and stop there. A solid negative result counts as a result.
-- **Ask what else could have produced the result.** A better score does not prove the claimed cause. Look for unequal training, tuning or sampling budgets, extra data, dropped failures, leakage, a hidden fallback doing the work, a metric that can be gamed, or easier test conditions.
-- **Treat "verified" as a claim.** Go to the primary text, the code and the raw logs rather than memory, abstracts, captions or a summary, including an agent's own "PASS". Keep apart what you saw, what you infer and what you could not check.
-- **Check the draft against what you opened.** Before sending, trace each number, citation and file location back to something you read in this session. Correct or drop the ones you cannot trace.
+Reconstruct the path from input to outcome. Check the claimed cause against the strongest alternative at equal cost, including extra data, sampling, filtering, hidden rules and missing failures. A sound simple solution or a well-supported negative result deserves credit. Judge the evidence, never the people.
+
+Verify decisive claims in primary sources, even after an agent reports success. Cite the exact section, table, file or log beside the claim. Check each number and source before answering. Distinguish observations, inferences and gaps.

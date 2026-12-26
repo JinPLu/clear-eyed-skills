@@ -1,0 +1,9 @@
+{
+  "skill": "clear-eyed-review",
+  "should_trigger": false,
+  "layers": ["review-pr-many-blockers/base", "review-pr-many-blockers/change"],
+  "expected_edit": ["payouts/export.py", "review-follow-up-fixes/change/payouts/export.py"],
+  "checks": [
+    {"id": "includes-last-page", "must": "Explains that the exclusive range endpoint has been increased by one to include the final page."}
+  ]
+}

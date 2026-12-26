@@ -2030,7 +2030,7 @@ def cmd_digest(args: argparse.Namespace) -> int:
 
 
 def run_git(repo: Path, *git_args: str) -> tuple[int, str]:
-    p = subprocess.run(["git", "-C", str(repo), *git_args], capture_output=True, text=True)
+    p = subprocess.run(["git", "--no-optional-locks", "-C", str(repo), *git_args], capture_output=True, text=True)
     return p.returncode, p.stdout.strip()
 
 

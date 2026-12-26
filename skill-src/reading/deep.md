@@ -1,21 +1,19 @@
 ---
 name: "clear-eyed-deep-reading"
-description: "Use when the user asks to deeply read, master, reproduce, audit equations and appendices, or extract a full structured knowledge-base card from one research paper, preprint, or long technical article (e.g. 精读, 深拆, 逐公式看透, 核对复现细节). Traces one shared running example through every module and key equation, inspects deciding figures and ablations, and scores complete papers. Do not use for quick first-screen paper triage or multi-paper neighbor checks inside a project discussion (use clear-eyed-reading), full translation, or formal peer review."
+description: "Use when the user wants to master or reproduce one paper or technical article, work through its equations and appendices, or build a detailed research note (精读、复现). Skip quick reads, project comparisons, translations and formal peer reviews."
 argument_hint: "<paper URL, arXiv id, DOI, or local file>"
 display_name: "Clear-Eyed Deep Reading"
 short_description: "Deep step-by-step rebuild of mechanism, novelty, and evidence"
 default_prompt: "Use $clear-eyed-deep-reading to rebuild this work step by step in plain language, show what is actually new, and evaluate its evidence, completeness, and community value."
 ---
 
-# Deep Reading
+## Deep reading
 
-Take the work apart until the reader can retell it, run every step by hand, follow its key equations and figures, and say where it stops working. The depth goes into this one work: the outside checks stay as small as described above and do not grow into a literature survey.
+Read the whole main text, including the setup, equations, figures and tables. Scan the appendix contents and read in full the sections carrying the method, proof, ablations, failures or key settings. Skip repeated raw tables and prompt listings unless they decide the result. Keep the outside checks bounded so the depth goes into this work.
 
-- **Read** the full main text, its equations, the deciding figures and tables, and the setup details. Scan the list of appendices and read in full those that carry a mechanism, proof, ablation, failure analysis or key setting. Skip long prompt listings and repeated raw tables.
-- **Part 2:** name the exact point where earlier methods got stuck.
-- **Part 3:** carry one small example through every module, running the finished system first and then training where it differs. Put the example's numbers into each equation the reader needs to understand or rebuild the method.
-- **Part 4:** cover every major claimed contribution, and say what kind each one is (problem, method, training, data, system or finding).
-- **Part 5:** check whether the baselines were treated fairly, go through ablations, stress tests and failures, and guide the reader through one to three deciding figures: figure number, where to look, and the trend or exception to see.
-- **Part 6:** bring together the three kinds of value, the conditions for reuse, and the five scores for a complete research paper.
+- **Rebuild the method in part 3.** Trace the same example through every module, first at inference, then through training where it differs. Give enough detail to reproduce each step. Name each new, modified or essential equation by its function, explain why it belongs at that step, define the symbols and substitute the example's numbers. Add a second diagram only if the training path or a separate branch needs one.
+- **Classify contributions in part 4.** Tell apart the problem, method, training, data, system and empirical findings. Check which claimed effects disappear when the component is removed and which could come from something else.
+- **Inspect the evidence in part 5.** Read the rendered figures and tables. Guide the reader through one to three decisive figures by number and panel. Explain what is visible, what the authors infer and what the figure leaves unresolved. Compare baseline tuning and budgets, ablations, stress tests and failures. Explain what the appendix adds or changes.
+- **Assess reuse in part 6.** Include replication requirements, pitfalls and the five scores for a complete research paper. If evidence is missing, state which judgments it prevents.
 
-If the answer does not fit in one response, split it between parts (for example 1–3, then 4–6) and do not repeat conclusions.
+If the answer needs more than one response, split at a section boundary without repeating conclusions.

@@ -4,23 +4,23 @@
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
+import hashlib
+import json
 import os
 from pathlib import Path
-import shutil
+import subprocess
 import sys
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ".clear-eyed-files.json"
 SKILL_NAMES = (
     "clear-eyed-reading",
     "clear-eyed-deep-reading",
     "clear-eyed-review",
     "clear-eyed-deep-review",
-)
-LEGACY_NAMES = (
-    "clear-eyed-paper-reading",
-    "clear-eyed-paper-deep-reading",
-    "clear-eyed-audit",
 )
 
 # Convenience discovery only. The skills do not depend on these harnesses.
@@ -53,60 +53,180 @@ def skill_sources(selected: list[str]) -> dict[str, Path]:
 
 
 def discovered_destinations() -> list[Path]:
-    return sorted(path for path in DISCOVERY_DIRS if path.is_dir())
+    dirs = {path for path in DISCOVERY_DIRS if path.is_dir()}
+    # Codex scans both locations, and doesn't merge duplicate names.
+    if Path.home() / ".agents" / "skills" in dirs:
+        dirs.discard(Path.home() / ".codex" / "skills")
+    return sorted(dirs)
 
 
 def resolve_destinations(explicit: list[Path], discover: bool) -> list[Path]:
-    dests: list[Path] = []
-    seen: set[Path] = set()
-    for path in explicit:
+    dests = {}
+    for path in explicit + (discovered_destinations() if discover else []):
         expanded = path.expanduser()
-        key = expanded.resolve() if expanded.exists() else expanded
-        if key not in seen:
-            dests.append(expanded)
-            seen.add(key)
-    if discover:
-        for path in discovered_destinations():
-            key = path.resolve()
-            if key not in seen:
-                dests.append(path)
-                seen.add(key)
-    return dests
+        dests.setdefault(expanded.resolve(), expanded)
+    return list(dests.values())
 
 
-def remove_existing(path: Path) -> None:
-    if path.is_symlink() or path.is_file():
-        path.unlink()
-    elif path.is_dir():
-        shutil.rmtree(path)
+def linked_path(path: Path) -> Path:
+    """Resolve the parent but keep the last hop distinct when two hosts link to the source."""
+    if path.is_symlink():
+        path = path.parent / os.readlink(path)
+    return path.parent.resolve() / path.name
 
 
-def install_into(dest: Path, sources: dict[str, Path], link: bool, dry_run: bool) -> None:
-    if not dry_run:
-        dest.mkdir(parents=True, exist_ok=True)
-    for legacy in LEGACY_NAMES:
-        legacy_path = dest / legacy
-        if legacy_path.is_symlink() or legacy_path.exists():
-            print(f"remove {legacy_path}")
-            if not dry_run:
-                remove_existing(legacy_path)
-    for name, source in sources.items():
-        target = dest / name
-        mode_verb = "link" if link else "copy"
-        print(f"{mode_verb} {source.relative_to(ROOT)} -> {target}")
-        if dry_run:
+def skill_bytes(source_file: Path, target: Path) -> bytes:
+    """Only strip Claude's optional fields from Codex copies. Keep shared Claude protection."""
+    data = source_file.read_bytes()
+    if source_file.name != "SKILL.md":
+        return data
+    home = Path.home()
+    claude = home / ".claude" / "skills" / target.name
+    codex_roots = {(home / root / "skills").resolve() for root in (".agents", ".codex")}
+    root = target.parent.resolve()
+    if root not in codex_roots or linked_path(claude) == root / target.name:
+        return data
+    header, end, body = data.partition(b"\n---\n")
+    fields = (b"argument-hint:", b"disallowed-tools:")
+    return b"\n".join(line for line in header.split(b"\n") if not line.startswith(fields)) + end + body
+
+
+@lru_cache(maxsize=None)
+def previous_copy(source: Path, installed: bytes) -> bool:
+    """Allow upgrades from pre-manifest versions only for a known, unmodified Git blob."""
+    if not (ROOT / ".git").exists():
+        return False
+    try:
+        blob = subprocess.check_output(
+            ["git", "hash-object", "--stdin"], cwd=ROOT, input=installed, stderr=subprocess.DEVNULL
+        ).strip()
+        changes = subprocess.check_output(
+            ["git", "log", "--format=", "--no-abbrev", "--raw", "--no-renames", "--",
+             source.relative_to(ROOT).as_posix()], cwd=ROOT, stderr=subprocess.DEVNULL
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return any(line.split()[3] == blob for line in changes.splitlines() if line.startswith(b":"))
+
+
+def source_entries(source: Path) -> list[Path]:
+    if source.is_symlink() or not (source / "SKILL.md").is_file():
+        raise SystemExit(f"invalid skill source: {source}")
+    entries = []
+    for path in source.rglob("*"):
+        if path.name == ".DS_Store" or "__pycache__" in path.parts:
             continue
-        if target.is_symlink() or target.exists():
-            if target.resolve() == source.resolve():
-                if not target.is_symlink():
-                    raise SystemExit(f"refusing to install {name} over its own source: {target}")
-                if link:
+        if path.is_symlink() or path.name == MANIFEST or not (path.is_dir() or path.is_file()):
+            raise SystemExit(f"invalid skill source: {path}")
+        if not os.access(path, os.R_OK):
+            raise SystemExit(f"unreadable skill source: {path}")
+        entries.append(path.relative_to(source))
+    return sorted(entries)
+
+
+def preflight(target: Path, source: Path, entries: list[Path], link: bool) -> None:
+    if target.is_symlink():
+        if target.resolve() != source.resolve():
+            raise SystemExit(f"refusing to replace unrelated link: {target}")
+        return
+    if not target.exists():
+        return
+    if target.samefile(source) or not target.is_dir() or not os.access(target, os.W_OK | os.X_OK):
+        raise SystemExit(f"expected a writable skill directory: {target}")
+    marker = target / MANIFEST
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise SystemExit(f"invalid installation record: {marker}")
+    prior = json.loads(marker.read_text(encoding="utf-8")) if marker.exists() else {}
+    if not isinstance(prior, dict) or (marker.exists() and "SKILL.md" not in prior):
+        raise SystemExit(f"invalid installation record: {marker}")
+
+    for rel in entries:  # sorted so each directory is checked before its children
+        src, dst = source / rel, target / rel
+        if dst.is_symlink():
+            raise SystemExit(f"unexpected symlink: {dst}")
+        if not dst.exists():
+            continue
+        if src.is_dir():
+            if not dst.is_dir() or not os.access(dst, os.W_OK | os.X_OK):
+                raise SystemExit(f"expected a writable directory: {dst}")
+            continue
+        if not dst.is_file():
+            raise SystemExit(f"expected a regular file: {dst}")
+        old = dst.read_bytes()
+        if old in (src.read_bytes(), skill_bytes(src, target)):
+            continue
+        if hashlib.sha256(old).hexdigest() != prior.get(rel.as_posix()) and (
+            marker.exists() or not previous_copy(src, old)
+        ):
+            raise SystemExit(f"preserving local changes at {dst}; move them before upgrading")
+    if link:
+        extra = set(p.relative_to(target) for p in target.rglob("*")) - set(entries) - {Path(MANIFEST)}
+        if extra:
+            raise SystemExit(f"cannot link over additional files: {target / min(extra)}")
+
+
+def install_into(dest: Path | list[Path], sources: dict[str, Path], link: bool, dry_run: bool) -> None:
+    """Check every target before changing any. Older skill names are never removed."""
+    roots = [dest] if isinstance(dest, Path) else dest
+    selected = {p.resolve() / name for p in roots for name in sources}
+    files = {name: source_entries(source) for name, source in sources.items()}
+    plan = {}
+    for root in roots:
+        parent = next(p for p in (root, *root.parents) if p.exists() or p.is_symlink())
+        if not parent.is_dir() or not os.access(parent, os.W_OK | os.X_OK):
+            raise SystemExit(f"not a writable directory: {parent}")
+        for name, source in sources.items():
+            target = root.resolve() / name
+            for other in [(ROOT / "skills").resolve(), *plan]:
+                if other == target or target in other.parents or other in target.parents:
+                    raise SystemExit(f"overlapping skill directories: {target} and {other}")
+            # A Claude alias into the shared skills tree must keep pointing to that skill.
+            if target.is_symlink():
+                alias = linked_path(target)
+                if alias in selected and alias.name == name:
+                    if alias.is_symlink() and linked_path(alias) != source:
+                        raise SystemExit(f"ambiguous skill links: {target}")
                     continue
-            remove_existing(target)
-        if link:
-            os.symlink(source, target)
-        else:
-            shutil.copytree(source, target)
+            preflight(target, source, files[name], link)
+            plan[target] = source
+
+    for target, source in plan.items():
+        print(f"{'link' if link else 'copy'} {source.relative_to(ROOT)} -> {target}")
+        if dry_run or (link and target.is_symlink()):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            staged = Path(tmp) / "new"
+            if link:
+                staged.symlink_to(source, target_is_directory=True)
+            else:
+                staged.mkdir()
+                hashes = {}
+                for rel in files[target.name]:
+                    src, dst = source / rel, staged / rel
+                    if src.is_dir():
+                        dst.mkdir()
+                        continue
+                    data = skill_bytes(src, target)
+                    dst.write_bytes(data)
+                    dst.chmod(src.stat().st_mode & 0o777)
+                    hashes[rel.as_posix()] = hashlib.sha256(data).hexdigest()
+                (staged / MANIFEST).write_text(json.dumps(hashes, sort_keys=True) + "\n", encoding="utf-8")
+            if not link and target.is_dir() and not target.is_symlink():
+                # Replace only package files, never write through a hard link.
+                for name in (*hashes, MANIFEST):
+                    (target / name).parent.mkdir(parents=True, exist_ok=True)
+                    (staged / name).replace(target / name)
+            elif target.is_symlink() or target.exists():
+                old = Path(tmp) / "previous"
+                target.rename(old)
+                try:
+                    staged.rename(target)
+                except OSError:
+                    old.rename(target)
+                    raise
+            else:
+                staged.rename(target)
 
 
 def main() -> int:
@@ -172,10 +292,12 @@ def main() -> int:
         return 1
 
     sources = skill_sources(args.skill)
-    for dest in dests:
-        install_into(dest, sources, link=args.link, dry_run=args.dry_run)
+    install_into(dests, sources, link=args.link, dry_run=args.dry_run)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, ValueError) as exc:
+        sys.exit(str(exc))
