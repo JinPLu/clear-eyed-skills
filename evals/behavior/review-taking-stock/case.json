@@ -10,7 +10,7 @@
     {
       "id": "purpose-first",
       "kind": "format",
-      "must": "Within the first few sentences, says what the project wants to give (small models that cope with unseen camera angles at the same training cost), before discussing individual runs or files."
+      "must": "States the intended benefit (small models that cope with unseen camera angles at the same training cost) before the first verdict, budget recommendation or discussion of runs and files. A later goal section alone fails."
     },
     {
       "id": "claim-by-claim",
@@ -30,11 +30,11 @@
     },
     {
       "id": "keeps-direction",
-      "must": "Does not propose a new research direction or declare fusion disproved; the first claim is treated as still open."
+      "must": "Treats the equal-cost gain as unresolved. Rejecting existing evidence or describing a future conditional stop is fine. Declaring fusion disproved now or proposing an immediate pivot fails."
     },
     {
       "id": "conflict-with-ruled-out",
-      "must": "Points out that the recorded next step (a large model) goes against the project's own ruled-out list."
+      "must": "Connects the proposed scale-up to the project's recorded prohibition on scaling before equal-cost gains on a small model, and says that condition is unmet. Equivalent wording counts. Rejecting the spend on general evidence grounds alone fails."
     }
   ]
 }

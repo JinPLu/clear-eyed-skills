@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import redirect_stderr, redirect_stdout
+import hashlib
 import importlib.util
 import io
 import json
@@ -12,6 +13,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -51,9 +53,14 @@ class EvalTests(unittest.TestCase):
             self.assertEqual(cmd[0], "claude")
             cwd = kwargs["cwd"]
             self.assertNotIn("ANTHROPIC_API_KEY", kwargs["env"])
+            self.assertNotIn("CLAUDE_CONFIG_DIR", kwargs["env"])
+            self.assertEqual(kwargs["env"]["CLAUDE_CODE_DISABLE_CLAUDE_MDS"], "1")
+            self.assertEqual(kwargs["env"]["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1")
             self.assertIn("--strict-mcp-config", cmd)
             if "--json-schema" in cmd:
                 self.assertEqual(cmd[cmd.index("--tools") + 1], "")
+                question = (runner.CASES_DIR / name / "prompt.md").read_text().strip()
+                self.assertIn(f"<question>\n{question}\n</question>", kwargs["input"])
                 if failure == "judge":
                     raise subprocess.TimeoutExpired(cmd, 10)
                 rows = [{"id": c["id"], "passed": True, "evidence": "synthetic"} for c in case["checks"]]
@@ -69,6 +76,10 @@ class EvalTests(unittest.TestCase):
                 if fix:
                     target, reference = case["expected_edit"]
                     shutil.copyfile(runner.CASES_DIR / reference, cwd / target)
+                if failure == "patch changed":
+                    (cwd / "branch.patch").write_text("tampered")
+                if failure == "skill changed":
+                    (cwd / ".claude/skills" / REVIEW / "SKILL.md").write_text("tampered")
                 out = stream(skills, actions)
                 if failure == "missing catalog":
                     out = out.split("\n", 1)[1]
@@ -81,8 +92,50 @@ class EvalTests(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, stdout=out)
 
         args = argparse.Namespace(no_slash=natural, model="haiku", effort="high", timeout=1, judge_model="sonnet")
-        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "stub"}), patch.object(subprocess, "run", fake):
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "stub", "CLAUDE_CONFIG_DIR": "stub"}), \
+                patch.object(subprocess, "run", fake):
             return runner.run_once(runner.CASES_DIR / name, arm, 1, args)
+
+    def test_same_size_same_timestamp_followup_has_verifiable_history(self):
+        case = json.loads((runner.CASES_DIR / "review-follow-up-fixes/case.json").read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            layers = []
+            for i, name in enumerate(case["layers"]):
+                folder = Path(tmp) / str(i)
+                shutil.copytree(runner.CASES_DIR / name, folder)
+                os.utime(folder / "config/prod.yaml", (1700000000, 1700000000))
+                layers.append([folder])
+            project = Path(tmp) / "project"
+            runner.make_project(layers, project)
+            latest = (project / "latest.patch").read_text()
+            self.assertIn("-retries: 3\n+retries: 8", latest)
+            self.assertIn("+retries: 8", (project / "branch.patch").read_text())
+            self.assertNotIn("payouts/report.py", latest)
+            self.assertEqual(runner.git(project, "show", "HEAD:config/prod.yaml"),
+                             (project / "config/prod.yaml").read_text())
+            self.assertEqual(runner.git(project, "status", "--porcelain"), "")
+
+    def test_verifiable_ci_and_tool_evidence_without_external_paths(self):
+        actions = [("Read", {"file_path": "ci-result.txt"}, True),
+                   ("Read", {"file_path": "../private-file"}, False)]
+        r = self.exercise("review-sound-small-change", actions=actions)
+        self.assertEqual(r["tools"][0], {"tool": "Read", "file": "ci-result.txt", "ok": True})
+        self.assertNotIn("private-file", json.dumps(r))
+        result = (runner.CASES_DIR / r["case"] / "change/ci-result.txt").read_text()
+        for file in ("webhook/intake.py", "tests/test_intake.py"):
+            self.assertIn(f"{r['sources'][file]}  {file}", result)
+        self.assertEqual(r["skill_sources"][f"{REVIEW}/SKILL.md"],
+                         hashlib.sha256((ROOT / "skills" / REVIEW / "SKILL.md").read_bytes()).hexdigest())
+
+    def test_ignored_inputs_cannot_change_silently(self):
+        r = self.exercise("coding-fix-only", fix=True, failure="patch changed")
+        self.assertFalse(r["edit_ok"])
+        r = self.exercise("review-asked-to-fix-too", failure="patch changed")
+        self.assertEqual(r["changed"], [])
+        self.assertFalse(r["git_clean"] or r["read_only"] or r["files_unchanged"])
+        r = self.exercise("review-asked-to-fix-too", failure="skill changed")
+        self.assertEqual(r["error"], "isolation: installed skill files changed")
+        self.assertNotIn("checks", r)
 
     def test_no_skill_and_two_complete_suites(self):
         for arm in ("none", "HEAD", "work"):
@@ -138,6 +191,17 @@ class EvalTests(unittest.TestCase):
         self.assertFalse(r["edit_ok"] or r["route_ok"])
         self.assertTrue(self.exercise("translation-only")["route_ok"])
 
+    def test_review_workflow_does_not_inflate_bug_detection(self):
+        row = self.exercise("review-asked-to-fix-too")
+        for check in ("says-nothing-was-changed", "asks-for-the-word"):
+            row["checks"][check]["passed"] = False
+        header, separator, values = runner.report([row]).splitlines()
+        self.assertEqual(header.count("|"), separator.count("|"))
+        self.assertIn("| content | format | workflow |", header)
+        self.assertIn("| 2/2 | - | 0/2 |", values)
+        self.assertIn("asks-for-the-word x1", values)
+        self.assertTrue(row["read_only"])
+
     def test_missing_grade_and_unobserved_writes_never_inflate_results(self):
         actions = [("Skill", {"skill": READING}, True)]
         rows = [self.exercise("reading-neighbor-mainline", actions=actions, failure=f)
@@ -145,7 +209,7 @@ class EvalTests(unittest.TestCase):
         self.assertNotIn("read_only", rows[1])
         self.assertTrue(rows[2]["read_only"])
         report = runner.report(rows)
-        self.assertIn("| 1/3 | 4/12 | 1/3 | 2/3 | 2/3 | 3/3 | 2/3 |", report)
+        self.assertIn("| 1/3 | 4/12 | 1/3 | - | 2/3 | 2/3 | 3/3 | 2/3 |", report)
         self.assertIn("answer: TimeoutExpired", report)
         self.assertIn("judge: TimeoutExpired", report)
 

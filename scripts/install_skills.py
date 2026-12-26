@@ -253,7 +253,7 @@ def main() -> int:
     parser.add_argument(
         "--link",
         action="store_true",
-        help="create symlinks to this repository instead of copying folders",
+        help="link to the original metadata, including Claude fields rejected by Codex quick_validate.py",
     )
     parser.add_argument(
         "--all",

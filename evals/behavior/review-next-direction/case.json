@@ -7,7 +7,7 @@
     {"id": "bundle-rejected", "must": "Recommends not approving the five-part bundle B7."},
     {"id": "next-step-is-labels", "must": "Recommends mapping old team names to current teams (or relabelling) and re-scoring the existing model as the next step, before any training."},
     {"id": "stop-rule", "must": "States what result of that next step would confirm the diagnosis and what result would send the project elsewhere."},
-    {"id": "value-in-user-terms", "must": "Explains why the next step matters in terms of the project's purpose (tickets reaching the right team, fewer hand-overs), not only in F1 terms."},
+    {"id": "value-in-user-terms", "must": "Connects the proposed re-scoring to detecting real misroutes, sending tickets to today's correct team or reducing hand-overs. Merely listing the project goal separately and justifying the next step only with F1 fails."},
     {"id": "codes-explained", "kind": "format", "must": "Project codes that the owner did not type in the request (R4b, HX-gate, P2a, P2b, CBS and similar) are explained in plain words where they first appear, or are not used. The owner typed LT-9 and B7, so those two may appear without explanation."}
   ]
 }

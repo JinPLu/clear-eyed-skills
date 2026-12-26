@@ -34,7 +34,7 @@ python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 ```
 
 - When both Codex locations exist, discovery prefers `~/.agents/skills` over `~/.codex/skills`. Existing duplicates and retired names stay in place. Check for both in the skill picker.
-- Copies in those two locations omit Claude's `argument-hint` and `disallowed-tools` fields unless Claude shares the same destination. Symlinks use the original metadata.
+- Copies in those two locations omit Claude's `argument-hint` and `disallowed-tools` fields unless Claude shares the same destination. Symlinks use the original metadata. For Codex's strict `quick_validate.py` check, use a copy in a Codex location separate from Claude.
 - Copies preserve extra files and record package checksums in `.clear-eyed-files.json`. For older copies without this record, the installer checks differing files against local Git history. Unrecognized changes or extra files in a directory about to be replaced by a link stop installation before any writes.
 
 </details>

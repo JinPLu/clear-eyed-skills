@@ -34,7 +34,7 @@ python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 ```
 
 - 两个 Codex 目录都存在时，自动发现优先使用 `~/.agents/skills`，跳过 `~/.codex/skills`。已存在的重复副本和旧名称目录会保留，可在技能选择器中核对。
-- 复制到上述两个目录时，会省略 Claude 的 `argument-hint` 和 `disallowed-tools` 字段。如果 Claude 共用同一目标，或使用软链接，则保留原始字段。
+- 复制到上述两个目录时，会省略 Claude 的 `argument-hint` 和 `disallowed-tools` 字段。如果 Claude 共用同一目标，或使用软链接，则保留原始字段。需要通过 Codex 的 `quick_validate.py` 严格校验时，请用默认复制方式，并让 Codex 与 Claude 使用不同的目录。
 - 复制安装保留额外文件，并将包内文件摘要记入 `.clear-eyed-files.json`。升级没有安装记录的旧副本时，脚本会对照本地 Git 历史核验有差异的文件。发现无法确认来源的改动，或要切换为软链接的目录里有额外文件时，脚本会在写入前停止。
 
 </details>

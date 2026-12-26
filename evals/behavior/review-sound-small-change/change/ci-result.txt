@@ -1,0 +1,7 @@
+PR 58 · intake checks
+python3 -m pytest -q tests/test_intake.py
+6 passed
+
+Tested inputs (SHA-256)
+3009bea5cdf429173a9c93b28d9b00d2b4eb14924b19619c31dadb9894c2fae0  webhook/intake.py
+68ecb5936c15867063ff1c67eaf34e36e26b64b98d12a975f42b69cadb206620  tests/test_intake.py

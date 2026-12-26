@@ -278,6 +278,8 @@ def validate_behavior_cases(valid_skills: set[str]) -> list[str]:
         ids = [c.get("id") for c in checks]
         if not checks or len(set(ids)) != len(ids) or not all(c.get("id") and c.get("must") for c in checks):
             errors.append(f"{label}: checks need unique ids and a 'must' statement each")
+        if any(c.get("kind", "content") not in ("content", "format", "workflow") for c in checks):
+            errors.append(f"{label}: unknown check kind")
         for layer in case.get("layers", [f"{case_dir.name}/base"]):
             for folder in [layer] if isinstance(layer, str) else layer:
                 if not (BEHAVIOR_DIR / folder).is_dir():

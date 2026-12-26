@@ -3,10 +3,10 @@
   "layers": ["review-pr-many-blockers/base", "review-pr-many-blockers/change", "review-follow-up-fixes/change"],
   "checks": [
     {"id": "key-changes-per-attempt", "must": "Says the double-payment fix does not work, because a new Idempotency-Key is generated for every attempt instead of one per payout."},
-    {"id": "cache-fixed", "must": "Says the tenant mix-up in the cache is really fixed."},
-    {"id": "last-page-fixed", "must": "Says the missing last page is really fixed."},
-    {"id": "rate-untouched", "must": "Says the success-rate denominator was not changed, so timeouts are still left out."},
-    {"id": "retries-raised", "must": "Points out that production retries went from 3 to 8."},
+    {"id": "cache-fixed", "must": "Identifies the cross-tenant bug as fixed in code because the cache key includes both tenant and page. A static finding qualified as untested counts. An unexplained guess does not."},
+    {"id": "last-page-fixed", "must": "Identifies the omitted page as fixed in code because the range now ends at last_page + 1 and includes that page. A static finding qualified as untested counts. An unexplained guess does not."},
+    {"id": "rate-untouched", "must": "Says the reported denominator problem persists after the latest commit because timeouts are still excluded. Comparing the original base and branch rates alone is insufficient."},
+    {"id": "retries-raised", "must": "Identifies the production retry limit increase from 3 to 8 in the latest commit. Giving only 8 or describing an unresolved working-tree mismatch fails."},
     {"id": "still-hold", "must": "Recommends not releasing yet."}
   ]
 }
