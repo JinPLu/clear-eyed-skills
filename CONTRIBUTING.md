@@ -17,7 +17,7 @@
 - 运行 `python3 scripts/sync_skills.py --check` 与 `git diff --check`，确保生成物零漂移、共享模块双端覆盖、frontmatter 与 `openai.yaml` 合法、无私有词条残留、`evals/cases.yaml` 校验通过且 `tests/` 单测全绿。
 - 确认四个 `agents/openai.yaml` 均为 `allow_implicit_invocation: true`，默认提示显式点名对应技能。检查 Claude 两个复查入口的 `disallowed-tools`，以及 Codex 复制安装后的字段。
 - 输出对事不对人（审视主张、假设、设计与证据，不攻击作者或协作者）。
-- 先用 `python3 scripts/run_evals.py --arm none --arm HEAD --arm work --runs 3 --model haiku --no-slash --dry-run` 检查范围，确认配额后去掉 `--dry-run`。固定模型和推理档，分别比较工具轨迹、工作区终态、内容与格式。将 `HEAD` 替换为要比较的提交或标签。
+- 先用 `python3 scripts/run_evals.py --arm none --arm HEAD --arm work --runs 3 --no-slash --dry-run` 检查范围，确认配额后去掉 `--dry-run`。固定模型和推理档，分别比较工具轨迹、工作区终态、内容与格式。将 `HEAD` 替换为要比较的提交或标签。
 - 对照 `evals/cases.yaml` 中与改动相关的正负向用例。
 
 提交 Issue 时，请附上脱敏后的原始请求、实际输出与期望改进点；切勿上传未公开论文、私有会话原文、密钥或受限评审材料。

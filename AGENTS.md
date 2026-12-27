@@ -27,10 +27,10 @@ git diff -- skills/ evals/ README.md README_ZH.md
 
 `scripts/sync_skills.py --check` verifies generated file sync, shared-partial usage across both families, frontmatter and `agents/openai.yaml` invariants, absence of machine-specific or private tokens, `evals/cases.yaml` and `evals/behavior/` structure, and the unit tests. It does not call a model; it says nothing about answer quality.
 
-When instructions change, also compare versions on the runnable cases (real model calls, needs the `claude` CLI):
+When instructions change, preview the comparison below. Then drop `--dry-run` to run it through the Claude CLI with the same model and effort in every arm. Check quota first.
 
 ```sh
-python3 scripts/run_evals.py --arm none --arm HEAD --arm work --runs 3 --model haiku
+python3 scripts/run_evals.py --arm none --arm HEAD --arm work --runs 3 --no-slash --dry-run
 ```
 
 ## Coding Style & Naming Conventions

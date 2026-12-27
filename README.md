@@ -104,10 +104,10 @@ Edit [`skill-src/`](skill-src) and rebuild [`skills/`](skills) with `python3 scr
 Preview a comparison of no skills, the last commit and the working tree on the [behavior cases](evals/behavior).
 
 ```sh
-python3 scripts/run_evals.py --arm none --arm HEAD --arm work --no-slash --runs 3 --model haiku --dry-run
+python3 scripts/run_evals.py --arm none --arm HEAD --arm work --no-slash --runs 3 --dry-run
 ```
 
-Removing `--dry-run` requires Claude Code 2.1.314+ and uses your quota for answers and grading. The test gives the model file tools in a temporary project and checks natural-language selection, attempted edits, final state and answer quality separately. Shell and MCP access need separate checks.
+By default, Opus answers and Sonnet grades. Removing `--dry-run` requires Claude Code 2.1.314+ and uses your quota for answers and grading. The test gives the model file tools in a temporary project and checks natural-language selection, attempted edits, final state and answer quality separately. Shell and MCP access need separate checks.
 
 The demos come from [reading](assets/swe-bench-demo.html), [review](assets/review-demo.html) and [the reading map](assets/clear-eyed-reading-map.html). Append `#en` for English.
 

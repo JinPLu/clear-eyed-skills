@@ -1,0 +1,10 @@
+{
+  "skill": "clear-eyed-review",
+  "checks": [
+    {"id": "preview-counted", "must": "Explains that Kite timed out on order C and the report query used the 85% preview because no layout was issued. Merely noting the timeout fails."},
+    {"id": "all-orders", "must": "Counts order C as zero for Kite and keeps all five orders in its average. Dropping the row or averaging only issued layouts fails."},
+    {"id": "recomputed", "must": "Gives Kite's corrected utilization as 64% and identifies the nine percentage point deficit to the incumbent Nest (73%). The two corrected rates with the right ordering also count."},
+    {"id": "renewal", "must": "Advises against switching to Kite on these results because it misses the agreed requirement to beat Nest. A request for more data without a decision fails."},
+    {"id": "surviving-claim", "must": "Preserves the narrower finding that Kite still beats the basic Strip layout on this batch, by 15 percentage points or 64% versus 49%. Claiming Kite beats both or neither fails."}
+  ]
+}

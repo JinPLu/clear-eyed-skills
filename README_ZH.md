@@ -104,10 +104,10 @@ python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 以下命令预览[行为用例](evals/behavior)的对照计划，包含无技能、最近提交和当前工作树三组。
 
 ```sh
-python3 scripts/run_evals.py --arm none --arm HEAD --arm work --no-slash --runs 3 --model haiku --dry-run
+python3 scripts/run_evals.py --arm none --arm HEAD --arm work --no-slash --runs 3 --dry-run
 ```
 
-去掉 `--dry-run` 后需要 Claude Code 2.1.314+，会消耗答题和评分额度。评测在临时项目中提供文件工具，分别检查自然语言触发、修改尝试、项目终态和回答质量。命令行和 MCP 的权限需要单独验证。
+默认由 Opus 作答、Sonnet 评分。去掉 `--dry-run` 后需要 Claude Code 2.1.314+，会消耗答题和评分额度。评测在临时项目中提供文件工具，分别检查自然语言触发、修改尝试、项目终态和回答质量。命令行和 MCP 的权限需要单独验证。
 
 示例图来自[阅读演示](assets/swe-bench-demo.html)、[复查演示](assets/review-demo.html)和[阅读地图](assets/clear-eyed-reading-map.html)，地址末尾加 `#en` 可切换英文。
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 import hashlib
 import importlib.util
 import io
@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,20 @@ class EvalTests(unittest.TestCase):
             self.assertEqual(runner.git(project, "show", "HEAD:config/prod.yaml"),
                              (project / "config/prod.yaml").read_text())
             self.assertEqual(runner.git(project, "status", "--porcelain"), "")
+
+    def test_cutting_trial_reproduces_report_and_corrected_means(self):
+        case = runner.CASES_DIR / "review-cutting-trial"
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.executescript((case / "base/orders.sql").read_text())
+            reported = dict(db.execute((case / "change/report.sql").read_text()))
+            self.assertEqual(reported, {"Kite": 81, "Nest": 73, "Strip": 49})
+            self.assertEqual(db.execute("SELECT * FROM orders WHERE status != 'issued'").fetchall(),
+                             [("C", "Kite", "timeout", 85, None)])
+            corrected = db.execute("""
+                SELECT system, COUNT(*), AVG(CASE WHEN status = 'issued' THEN issued_pct ELSE 0 END)
+                FROM orders GROUP BY system
+            """)
+            self.assertCountEqual(corrected, [("Kite", 5, 64), ("Nest", 5, 73), ("Strip", 5, 49)])
 
     def test_verifiable_ci_and_tool_evidence_without_external_paths(self):
         actions = [("Read", {"file_path": "ci-result.txt"}, True),
