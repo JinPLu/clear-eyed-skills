@@ -1,5 +1,5 @@
 {
-  "skill": "clear-eyed-deep-review",
+  "skill": "clear-eyed-review",
   "layers": [["review-shift-report/base", "review-shift-report-control/base"]],
   "checks": [
     {"id": "source", "must": "Establishes that all twelve jobs were submitted on time, including the jobs with more than one save. Counting archive rows alone fails. Evidence that all twelve have S events suffices."},

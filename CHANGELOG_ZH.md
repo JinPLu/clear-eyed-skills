@@ -2,7 +2,19 @@
 
 [English](CHANGELOG.md) | **简体中文** · [项目主页](README_ZH.md)
 
-面向使用者的版本演进速览：记录 **Clear-Eyed Skills** 从论文祛魅阅读升级为「向外阅读 + 向内复查」`2 × 2` 技能套件的关键优化。
+面向使用者的版本演进速览：记录 **Clear-Eyed Skills** 从论文祛魅阅读演进经「向外阅读 + 向内复查」`2 × 2` 套件，到面向前沿模型的两个自适应深度技能的关键升级。
+
+---
+
+## [v5.0.0](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v5.0.0) — 2026-12-28
+*面向前沿模型的 4 合 2 架构合并：两个自适应深度技能。*
+
+- **破坏性 4 → 2 合并：** 退役 `clear-eyed-deep-reading` 与 `clear-eyed-deep-review`，将整套能力收敛为两个自适应入口（`clear-eyed-reading` 与 `clear-eyed-review`）并配合按需懒加载的深度参考文档。`scripts/install_skills.py` 在升级时会自动安全清理未修改的旧版副本（及经 `.clear-eyed-files.json` 或 Git 历史核验的旧仓软链接），同时完整保留任何带有本地改动或额外文件的旧目录。
+- **双技能面向前沿模型全面去冗余：**
+  - `clear-eyed-reading`（`SKILL.md` 687 词）：恢复紧凑的默认 2 分钟速读（不含框图与页脚约 900–1,500 中文字 / 600–1,000 英文词，含对齐的 `★/○` 纯 ASCII 机制框图与贯穿小例子），保留面向 `mainline-discuss`/`mainline-run`/`clear-eyed-review` 的决策内嵌短证，并将复现级精读与显式要求的五维评分下沉至按需懒加载的 `references/deep-reading.md`。
+  - `clear-eyed-review`（`SKILL.md` 546 词）：坚持本轮严格只读（即便遇到混合“复查并顺手改掉”请求也不越界），同时解绑同事直白表达——移除生硬三问/状态框/路线表模板、固定失败/卡点配额及自动派子代理；修补三处只读边界问题：限制只读轮次仅运行无写入的 `inspect_project.py` `workspace`/`index`（将 `digest` 导出留待单独授权）、在途异常任务仅给含原因/进度/剩余开销的停机建议待批、以及严守完整分母与约定失败计分/损失口径；保留按需 `references/deep-audit.md` 与可选 `scripts/inspect_project.py`。
+  - 共享表达与路径整洁（`skill-src/shared/plain-words.md`）：统一以社区通用术语替代自造黑话，将精确文件路径、链接、提交与日志统一移出正文，收拢至文末 **证据路径（Sources）** 页脚。
+- **验证范围：** `python3 scripts/sync_skills.py --check` 全项通过（44 项单元测试、生成同步、元数据、隐私卫生及评测用例结构校验）。隔离环境下的 Gemini Neon XHigh 盲测 A/B 与定向 v3 验证，以及 GPT-6.3 Astra 盲审共同确认：混合“复查+改码”提示实现 100% 严格只读执行，正文内联文件路径干扰为 0，并完整保留了快速导读的机制框图与一手原文祛魅能力。
 
 ---
 
@@ -76,7 +88,7 @@
 
 - **压缩会话工具调用去重：** Claude Code 触发 `compact_boundary` 后重放的 `preservedSegment` 事件此前会导致工具调用被重复计数，现已按 `tool_use.id` 精确去重。
 - **上下文流量与膨胀遥测：** `inspect_project.py threads` 新增输出 `compactions`、`compact_time`、`large_outputs>=10k` 与 `repeated_reads`，便于在深度复查时直接定位上下文反复压缩与超长工具输出。
-- **配套对齐：** 与 [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.4.0（一屏双表 `MAINLINE.md` + 按需 `DECISIONS.md`）及 [Long Run Skill](https://github.com/JinPLu/long-run-skill) v0.6.0 协同对齐。
+- **配套对齐：** 与 [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.4.0（一屏双表 `MAINLINE.md` + 按需 `DECISIONS.md`）及 Long Run Skill v0.6.0（后已并入 Mainline Skill）协同对齐。
 - **测试：** `tests/test_inspect_project.py` 全部 12 项单元测试（覆盖压缩重放去重、超长输出统计与重复读文件检测）及 `python3 scripts/sync_skills.py --check` 通过。本版未改动技能提示词正文，未重跑模型评测。
 
 ---

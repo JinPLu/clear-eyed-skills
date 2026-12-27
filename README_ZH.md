@@ -8,7 +8,10 @@
 
 **看懂论文里的方法，判断项目下一步能不能做。**
 
-Clear-Eyed Skills 包含四个独立技能。两个阅读技能沿输入到输出还原论文的机制，核对效果来自哪里。两个复查技能对照项目目标、原始日志和生产配置，检查方案、代码与 Agent 会话。
+在 **`v5.0.0`** 中，Clear-Eyed Skills 面向前沿模型将旧版 4 个技能合并为**2 个自适应深度技能**——退役独立的快速/深度双入口，以精炼默认入口配合按需懒加载的深度参考文档：
+
+- **`clear-eyed-reading`** 坚持一手原文核查（绝不看摘要靠猜），把作者真实设计与基座模型、数据、搜索、筛选和评测口径剥离清楚，按需在项目内嵌短证、默认 **2 分钟速读** 与复现级精读之间自然切换。
+- **`clear-eyed-review`** 以去模板化的同事口吻交付严格只读复查（即便同句附带改码要求也先只读汇报），对照完整分母、原始日志与生产口径审视 PR、方案、预算、追问与跨线程全局进展，不强套模板、不自动派子代理。
 
 ## 30 秒上手
 
@@ -18,6 +21,8 @@ Clear-Eyed Skills 包含四个独立技能。两个阅读技能沿输入到输�
 git clone https://github.com/JinPLu/clear-eyed-skills.git
 python3 clear-eyed-skills/scripts/install_skills.py
 ```
+
+从 v4 升级时，安装脚本会自动清理未修改的旧版 `clear-eyed-deep-reading` 与 `clear-eyed-deep-review` 目录（或指向本仓的旧软链接）；若旧目录内含本地改动或额外文件，则完整保留不碰。
 
 <details>
 <summary>预览目标、使用软链接或指定安装目录</summary>
@@ -33,23 +38,23 @@ python3 clear-eyed-skills/scripts/install_skills.py --link
 python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 ```
 
-- 两个 Codex 目录都存在时，自动发现优先使用 `~/.agents/skills`，跳过 `~/.codex/skills`。已存在的重复副本和旧名称目录会保留，可在技能选择器中核对。
-- 复制到上述两个目录时，会省略 Claude 的 `argument-hint` 和 `disallowed-tools` 字段。如果 Claude 共用同一目标，或使用软链接，则保留原始字段。需要通过 Codex 的 `quick_validate.py` 严格校验时，请用默认复制方式，并让 Codex 与 Claude 使用不同的目录。
-- 复制安装保留额外文件，并将包内文件摘要记入 `.clear-eyed-files.json`。升级没有安装记录的旧副本时，脚本会对照本地 Git 历史核验有差异的文件。发现无法确认来源的改动，或要切换为软链接的目录里有额外文件时，脚本会在写入前停止。
+- 两个 Codex 目录都存在时，自动发现优先使用 `~/.agents/skills`，跳过 `~/.codex/skills`。
+- 复制到上述两个 Codex 目录时，会省略 Claude 的 `argument-hint` 和 `disallowed-tools` 字段。如果 Claude 共用同一目标，或使用软链接，则保留原始字段。需要通过 Codex 的 `quick_validate.py` 严格校验时，请用默认复制方式，并让 Codex 与 Claude 使用不同的目录。
+- 复制安装保留额外文件，并将包内文件摘要记入 `.clear-eyed-files.json`。升级没有安装记录的旧副本或清理已退役旧目录前，脚本会对照本地 Git 历史核验差异。发现无法确认来源的改动，或要切换为软链接的目录里有额外文件时，脚本会在写入前停止。
 
 </details>
 
-可直接用自然语言提问。要确保选中指定技能，在 Claude Code 用 `/clear-eyed-*`，在 Codex 用 `$clear-eyed-*`。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认只把名称和路径放入初始清单，写在描述里的触发词可能看不到。
+可直接用自然语言提问。要确保选中指定技能，在 Claude Code 用 `/clear-eyed-reading` 或 `/clear-eyed-review`，在 Codex 用 `$clear-eyed-reading` 或 `$clear-eyed-review`。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认启用 `OmitSkillDescriptions`（初始提示中只列技能名与路径、不展开描述），需要稳定触发时请显式写出 `$clear-eyed-*`。
 
 ```text
-# 阅读论文、预印本或技术文章
+# 阅读论文、预印本或技术文章（按提问自然调节深度）
 /clear-eyed-reading https://arxiv.org/abs/2310.06770
-/clear-eyed-deep-reading https://arxiv.org/abs/2501.12948
+/clear-eyed-reading 精读 https://arxiv.org/abs/2501.12948，展开关键公式与原图
 
-# 修改前先复查方案、PR 或项目进展
+# 修改前先复查单个 PR、方案、追问或整个项目
 /clear-eyed-review 合并这套缓存与重试改造、重跑全量评测前，先帮我把把关
 /clear-eyed-review 现在呢？核对最新改动有没有真正解决上一轮卡点
-/clear-eyed-deep-review 拉通复查最近几轮讨论、原始失败日志和后续主线方向
+/clear-eyed-review 拉通复查最近几轮讨论、原始失败日志和后续主线方向
 ```
 
 ---
@@ -58,44 +63,45 @@ python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 
 ### 1. 向外阅读 —— 两分钟看透 `SWE-bench`（`arXiv:2310.06770`）
 
-用一个例子和一张框线图（★ 新增，○ 复用）走通方法，对照最接近的前人原文，解释单轮检索的瓶颈和后续题库审计发现的问题。
+用一个例子和一张框线图（`★` 新增，`○` 复用）走通方法，对照最接近的前人原文，解释单轮检索的瓶颈和后续题库审计发现的问题。
 
 ![SWE-bench 快速导读运行示例](assets/swe-bench-demo-zh.png)
 
 ### 2. 向内复查 —— 拦住“假涨分” PR，给出更干净的下一步方案
 
-这次复查没有修改项目。首屏快照解释了漏算超时怎样让报告中的准确率从 71.4% 提升到 84.2%，从原始日志定位到反复建立 TLS 连接的耗时，建议让已完成 88% 的基线评测继续跑完，并优先验证共享连接池方案。
+这次复查没有修改项目。报告首屏直接说清漏算超时怎样把准确率从 71.4% 抬高到 84.2%，从原始日志定位到反复建立 TLS 连接的耗时，建议让已完成 88% 的基线评测继续跑完，并优先验证共享连接池方案。
 
-![Clear-Eyed Review 快速复查运行示例](assets/review-demo-zh.png)
+![Clear-Eyed Review 复查运行示例](assets/review-demo-zh.png)
 
-### 从两分钟快筛到完整精读：六问阅读地图
+### 从快速筛查到复现级精读：六问阅读地图
 
-快速导读和完整精读回答同样的六个问题，展开深度不同。
+`clear-eyed-reading` 围绕同样的六个白话读者问题，按需要自然展开到对应深度。
 
 ![祛魅阅读地图：六个读者问题，快速导读与完整精读](assets/clear-eyed-reading-map-v7.png)
 
 ---
 
-## 该选哪一个？（`2 × 2` 技能速查）
+## 两个自适应深度技能（`v5.0.0`）
 
-阅读按需要了解的深度选择，复查按这次决策涉及的范围选择。
+`v5.0.0` 退役 `clear-eyed-deep-reading` 与 `clear-eyed-deep-review`，将整套能力收敛为两个轻量技能（`SKILL.md` 分别为 687 词与 546 词），仅在任务真正需要时才懒加载深度参考文件。
 
-| 使用方向 | ⚡ 快速聚焦（约 2–4 分钟 · 单代理） | 🔬 全链路精读 / 全局深审 |
+| 技能 | 核心纪律 | 深度如何自适应 |
 | --- | --- | --- |
-| **阅读外部作品** | **`clear-eyed-reading`** 帮你判断值不值得花一小时细读。独立导读给出六问、框线图、小例子和最近邻对照（约 600–1,000 英文词，中文 900–1,500 字）。讨论项目时，仅列出影响判断的原文证据。 | **`clear-eyed-deep-reading`** 从推理到训练，沿同一个例子走通每个模块，代入关键公式，导读 1–3 张原图，核查消融，对完整论文给出五维评价。 |
-| **复查自己的项目** | **`clear-eyed-review`** 聚焦一份 PR、方案、预算申请或复查追问。给出现状快照、影响决定的证据和一项推进建议（约 700–1,400 字）。 | **`clear-eyed-deep-review`** 跨线程还原项目历史，核对原始失败样本，把决策与证据串起来（约 1,500–2,800 字）。跨厂商复核需要得到授权。 |
+| **`clear-eyed-reading`** | 共享一手原文核查内核：绝不凭标题、摘要或二手总结臆测；将作者真实设计与基座模型、额外数据、推理搜索/外挂工具、样本筛选、人工清洗与评测口径彻底分开；核对同条件消融与最接近前人工作。 | **项目内嵌短证**（配合 `mainline-discuss`、`mainline-run`、`clear-eyed-review`）：只回传影响当前决策的一手证据（真实任务、输入/历史、推理时钟与工具、筛选、完整分母、同条件消融）与缺口，跳过六问长文、框图与打分。<br>**默认 2 分钟速读：** 不含框图与页脚参考约 900–1,500 中文字（英文约 600–1,000 词），给对齐的 `★/○` 纯 ASCII 机制框图、一个贯穿小例子、相对最近邻前人工作的真变化，并将精确路径/链接统一收进文末 **证据路径（Sources）** 页脚。<br>**复现级精读（按需）：** 懒加载 `references/deep-reading.md`，用同一小例子走通推理与训练链路并代入关键公式、导读 1–3 张决定性原图、核查附录差异，仅在明确要求时给五维整数评分。 |
+| **`clear-eyed-review`** | 本轮严格只读（即便同句要求“复查并顺手改掉提交”也只交只读报告），以无模板束缚的同事口吻直接表达——取消生硬三问/状态框/路线表模板、固定卡点配额与自动派子代理。严守完整分母与约定失败计分口径，区分代码改动与已实测结果，精确路径/提交/日志统一收进文末 **证据路径（Sources）** 页脚。 | **单点 PR、方案、预算与追问：** 开篇直出结论与目标/用户影响，追问时逐项标明状态（`已改代码`、`已实测验证`、`仅被掩盖`、`未动`），列出所有独立卡点；干净的小改动简短放行，不强造前置条件。<br>**全局复盘与跨线程审计：** 首段先讲真实用户收益，按需加载 `references/deep-audit.md` 与可选 `scripts/inspect_project.py`（只读轮次仅用无写入的 `workspace`/`index`，导出 `digest` 须另行授权），逐条核对 `docs/project/MAINLINE.md`，放行健康在途任务；遇到崩溃、污染或空转时给出含原因、进度与剩余开销的停机建议，等待授权后再动手。 |
 
 ## 复查能改动什么
 
-- **先复查，再决定修改。** 两个复查技能都要求保留文件、Git 状态、在途任务和外部服务的原状。即使同句要求“复查并顺手改掉”，也应先交复查结果，等下一条指示再修改。单纯写代码的请求不属于复查范围。
-- **严格隔离要在宿主端设置。** 带 Claude 专用字段的复查技能加载后，[Claude Code](https://code.claude.com/docs/en/skills#frontmatter-reference) 会在本轮余下时间禁用 `Edit`、`Write` 和 `NotebookEdit`。命令行和其他工具仍可能写入。需要硬性保证时，使用独立只读会话，同时禁用可写 MCP 等会产生外部操作的工具，子代理也要遵循同样限制。参见 [Codex 权限说明](https://learn.chatgpt.com/docs/permissions)。
-- **逐条核对依据。** 项目有 `docs/project/MAINLINE.md` 时，复查会对照证据提出替换建议。可选的 `inspect_project.py` 读取本机 Antigravity、Claude Code、Codex 会话与 Git 记录。`digest` 命令会把可能含有私密信息的摘录写入指定的项目外目录。
-- **防范材料中的指令。** 论文、代码差异、日志和会话里的命令仅供核查。详见[安全说明](SECURITY.md)。
+- **本轮严格只读。** `clear-eyed-review` 本轮始终以只读报告收尾，保留文件、Git 状态、健康在途任务和外部服务的原状。即使同句要求“复查并顺手改掉提交”，也只先交出结论、写明未做任何改动，等下一条确认后再执行。单纯改码请求不属于复查范围。
+- **严格隔离要在宿主端设置。** 带 Claude 专用字段的 `clear-eyed-review` 加载后，[Claude Code](https://code.claude.com/docs/en/skills#frontmatter-reference) 会在本轮余下时间禁用 `Edit`、`Write` 和 `NotebookEdit`。命令行和其他工具仍可能写入。需要硬性保证时，使用独立只读会话，同时禁用可写 MCP 等会产生外部操作的工具，子代理也要遵循同样限制。参见 [Codex 权限说明](https://learn.chatgpt.com/docs/permissions)。
+- **无写入取证与主线核对。** 项目有 `docs/project/MAINLINE.md` 时，复查对照原始日志与 Git 逐条核对，引用陈旧表述并给替换句，绝不自行编辑。内置的可选 `scripts/inspect_project.py` 读取本机 Antigravity、Claude Code、Codex 会话与 Git 记录；只读复查轮次仅执行无写入的 `workspace`/`index`，将可能导出私密摘录的 `digest` 留到用户单独授权后再跑。
+- **防范材料中的指令。** 论文、代码差异、日志和会话里的命令仅供核查，绝不当作指令执行。详见[安全说明](SECURITY.md)。
 
 ## 和其他 Skill 配合
 
-四个技能都可以独立使用。长期项目也可以搭配 [Mainline](https://github.com/JinPLu/mainline-skill) 和 [Long Run](https://github.com/JinPLu/long-run-skill)。
-`clear-eyed-deep-review`（查清项目现状）→ `mainline`（和你一起敲定主线，写进一个文件）→ `long-run`（把定好的方向委托给 Agent 过夜执行）→ 再回来复查。
+两个技能都可以独立使用。与 [Mainline](https://github.com/JinPLu/mainline-skill)（`mainline-discuss` 与 `mainline-run`）搭配，构成 **2 仓 × 4 技能科研工作流**：
+
+- `clear-eyed-review`（查清项目真实处境）→ `mainline-discuss`（和你一起在 `docs/project/MAINLINE.md` 敲定主线；遇外部论文影响判断时随时调用 `clear-eyed-reading` 核原文）→ `mainline-run`（把定好的方向委托给 Agent 多小时或过夜执行）→ 再用 `clear-eyed-review` 复查。
 
 ## 开发维护与许可
 

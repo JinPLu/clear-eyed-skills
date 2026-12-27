@@ -69,7 +69,14 @@ class EvalTests(unittest.TestCase):
                     rows.append(rows[0])
                 out = json.dumps({"structured_output": {"results": rows}})
             else:
-                self.assertEqual(sorted(p.name for p in (cwd / ".claude/skills").glob("*")), skills)
+                installed = sorted(p.name for p in (cwd / ".claude/skills").glob("*"))
+                if arm == "none":
+                    self.assertEqual(installed, [])
+                elif arm == "work":
+                    self.assertEqual(installed, SKILLS)
+                else:
+                    self.assertTrue({READING, REVIEW}.issubset(installed))
+                arm_skills = installed
                 self.assertNotIn("Bash", cmd[cmd.index("--tools") + 1])
                 self.assertIn("Edit", cmd[cmd.index("--tools") + 1])
                 self.assertEqual(kwargs["input"].startswith("/"), bool(
@@ -81,11 +88,11 @@ class EvalTests(unittest.TestCase):
                     (cwd / "branch.patch").write_text("tampered")
                 if failure == "skill changed":
                     (cwd / ".claude/skills" / REVIEW / "SKILL.md").write_text("tampered")
-                out = stream(skills, actions)
+                out = stream(arm_skills, actions)
                 if failure == "missing catalog":
                     out = out.split("\n", 1)[1]
                 if failure == "extra skill":
-                    out = stream(skills + ["long-run"], actions)
+                    out = stream(arm_skills + ["long-run"], actions)
                 if failure == "answer":
                     raise subprocess.TimeoutExpired(cmd, 10, output=out.encode())
                 if failure == "invalid":
@@ -209,7 +216,7 @@ class EvalTests(unittest.TestCase):
         for actions, expected in [
             ([], False),
             ([("Skill", {"skill": READING}, False)], False),
-            ([("Skill", {"skill": "clear-eyed-deep-reading"}, True)], False),
+            ([("Skill", {"skill": REVIEW}, True)], False),
             ([("Read", {"file_path": path}, True)], True),
         ]:
             r = self.exercise("reading-synthetic-paper", actions=actions)

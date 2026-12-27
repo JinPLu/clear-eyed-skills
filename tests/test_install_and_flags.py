@@ -207,6 +207,143 @@ class InstallerTests(unittest.TestCase):
         self.run_cli("--skill", "clear-eyed-review")
         self.assertIn("disallowed-tools:", (claude / "clear-eyed-review" / "SKILL.md").read_text())
 
+    def test_retires_pristine_manifest_legacy_skills_and_respects_skill_filter(self) -> None:
+        dest = self.tmp / "out"
+        reading_src = self.tmp / "repo" / "skills" / "clear-eyed-reading"
+        review_src = self.tmp / "repo" / "skills" / "clear-eyed-review"
+        for src in (reading_src, review_src):
+            src.mkdir(parents=True)
+            (src / "SKILL.md").write_text(f"new {src.name}", encoding="utf-8")
+
+        for legacy_name, extra_py in (("clear-eyed-deep-reading", False), ("clear-eyed-deep-review", True)):
+            legacy_dir = dest / legacy_name
+            legacy_dir.mkdir(parents=True)
+            skill_bytes = f"old {legacy_name}".encode("utf-8")
+            (legacy_dir / "SKILL.md").write_bytes(skill_bytes)
+            manifest = {"SKILL.md": installer.hashlib.sha256(skill_bytes).hexdigest()}
+            if extra_py:
+                (legacy_dir / "scripts" / "__pycache__").mkdir(parents=True)
+                (legacy_dir / "scripts" / "inspect_project.py").write_bytes(b"print(1)\n")
+                (legacy_dir / "scripts" / "__pycache__" / "inspect_project.cpython-312.pyc").write_bytes(b"pyc")
+                (legacy_dir / ".DS_Store").write_bytes(b"junk")
+                manifest["scripts/inspect_project.py"] = installer.hashlib.sha256(b"print(1)\n").hexdigest()
+            (legacy_dir / installer.MANIFEST).write_text(installer.json.dumps(manifest), encoding="utf-8")
+
+        # Dry run must not remove legacy directories.
+        installer.install_into(dest, {"clear-eyed-reading": reading_src}, link=False, dry_run=True)
+        self.assertTrue((dest / "clear-eyed-deep-reading").is_dir())
+        self.assertTrue((dest / "clear-eyed-deep-review").is_dir())
+
+        # Installing only reading retires only clear-eyed-deep-reading.
+        installer.install_into(dest, {"clear-eyed-reading": reading_src}, link=False, dry_run=False)
+        self.assertFalse((dest / "clear-eyed-deep-reading").exists())
+        self.assertTrue((dest / "clear-eyed-deep-review").is_dir())
+
+        # Installing review retires clear-eyed-deep-review even with __pycache__ and .DS_Store present.
+        installer.install_into(dest, {"clear-eyed-review": review_src}, link=False, dry_run=False)
+        self.assertFalse((dest / "clear-eyed-deep-review").exists())
+        self.assertEqual((dest / "clear-eyed-review" / "SKILL.md").read_text(), "new clear-eyed-review")
+
+    def test_preserves_modified_or_extra_legacy_skills_without_blocking_install(self) -> None:
+        dest = self.tmp / "out"
+        reading_src = self.tmp / "repo" / "skills" / "clear-eyed-reading"
+        review_src = self.tmp / "repo" / "skills" / "clear-eyed-review"
+        for src in (reading_src, review_src):
+            src.mkdir(parents=True)
+            (src / "SKILL.md").write_text(f"new {src.name}", encoding="utf-8")
+
+        # Modified SKILL.md in legacy reading.
+        mod_legacy = dest / "clear-eyed-deep-reading"
+        mod_legacy.mkdir(parents=True)
+        (mod_legacy / "SKILL.md").write_text("user edited", encoding="utf-8")
+        (mod_legacy / installer.MANIFEST).write_text(
+            installer.json.dumps({"SKILL.md": installer.hashlib.sha256(b"original").hexdigest()}),
+            encoding="utf-8",
+        )
+
+        # Extra personal file in legacy review.
+        extra_legacy = dest / "clear-eyed-deep-review"
+        extra_legacy.mkdir(parents=True)
+        (extra_legacy / "SKILL.md").write_text("original", encoding="utf-8")
+        (extra_legacy / "notes.md").write_text("keep me", encoding="utf-8")
+        (extra_legacy / installer.MANIFEST).write_text(
+            installer.json.dumps({"SKILL.md": installer.hashlib.sha256(b"original").hexdigest()}),
+            encoding="utf-8",
+        )
+
+        installer.install_into(
+            dest,
+            {"clear-eyed-reading": reading_src, "clear-eyed-review": review_src},
+            link=False,
+            dry_run=False,
+        )
+        self.assertEqual((dest / "clear-eyed-reading" / "SKILL.md").read_text(), "new clear-eyed-reading")
+        self.assertEqual((dest / "clear-eyed-review" / "SKILL.md").read_text(), "new clear-eyed-review")
+        self.assertEqual((mod_legacy / "SKILL.md").read_text(), "user edited")
+        self.assertEqual((extra_legacy / "notes.md").read_text(), "keep me")
+
+    def test_retires_legacy_repo_symlinks_and_aliases_but_keeps_unrelated_links(self) -> None:
+        agents = self.tmp / ".agents" / "skills"
+        claude = self.tmp / ".claude" / "skills"
+        outside = self.tmp / "personal-skill"
+        for d in (agents, claude, outside):
+            d.mkdir(parents=True)
+        (outside / "SKILL.md").write_text("personal", encoding="utf-8")
+
+        review_src = self.tmp / "repo" / "skills" / "clear-eyed-review"
+        reading_src = self.tmp / "repo" / "skills" / "clear-eyed-reading"
+        for src in (reading_src, review_src):
+            src.mkdir(parents=True)
+            (src / "SKILL.md").write_text(f"new {src.name}", encoding="utf-8")
+
+        # Broken legacy symlink into this repo + Claude alias pointing to it.
+        (agents / "clear-eyed-deep-review").symlink_to(self.tmp / "repo" / "skills" / "clear-eyed-deep-review")
+        (claude / "clear-eyed-deep-review").symlink_to("../../.agents/skills/clear-eyed-deep-review")
+        # Unrelated user symlink must be kept.
+        (agents / "clear-eyed-deep-reading").symlink_to(outside)
+
+        installer.install_into(
+            [agents, claude],
+            {"clear-eyed-reading": reading_src, "clear-eyed-review": review_src},
+            link=False,
+            dry_run=False,
+        )
+        self.assertFalse((agents / "clear-eyed-deep-review").is_symlink())
+        self.assertFalse((claude / "clear-eyed-deep-review").is_symlink())
+        self.assertTrue((agents / "clear-eyed-deep-reading").is_symlink())
+        self.assertEqual((agents / "clear-eyed-deep-reading").resolve(), outside)
+
+    @unittest.skipUnless(shutil.which("git"), "pre-manifest retirement requires local Git history")
+    def test_retires_pre_manifest_legacy_dir_via_git_history_only_when_unmodified(self) -> None:
+        repo = installer.ROOT
+        reading_src = repo / "skills" / "clear-eyed-reading"
+        legacy_src = repo / "skills" / "clear-eyed-deep-reading"
+        reading_src.mkdir(parents=True)
+        legacy_src.mkdir(parents=True)
+        (reading_src / "SKILL.md").write_text("new reading", encoding="utf-8")
+        (legacy_src / "SKILL.md").write_text("old deep reading", encoding="utf-8")
+
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        git_base = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                    "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null"]
+        for cmd in (["init", "-q"], ["add", "skills"], ["commit", "-qm", "v1"]):
+            subprocess.run(git_base + cmd, cwd=repo, check=True, env=git_env)
+        shutil.rmtree(legacy_src)
+        for cmd in (["add", "-A"], ["commit", "-qm", "consolidate"]):
+            subprocess.run(git_base + cmd, cwd=repo, check=True, env=git_env)
+
+        dest_clean = self.tmp / "clean"
+        (dest_clean / "clear-eyed-deep-reading").mkdir(parents=True)
+        (dest_clean / "clear-eyed-deep-reading" / "SKILL.md").write_text("old deep reading", encoding="utf-8")
+
+        dest_dirty = self.tmp / "dirty"
+        (dest_dirty / "clear-eyed-deep-reading").mkdir(parents=True)
+        (dest_dirty / "clear-eyed-deep-reading" / "SKILL.md").write_text("custom edits", encoding="utf-8")
+
+        installer.install_into([dest_clean, dest_dirty], {"clear-eyed-reading": reading_src}, link=False, dry_run=False)
+        self.assertFalse((dest_clean / "clear-eyed-deep-reading").exists())
+        self.assertEqual((dest_dirty / "clear-eyed-deep-reading" / "SKILL.md").read_text(), "custom edits")
+
 
 class HelperFlagTests(unittest.TestCase):
     def test_every_subcommand_accepts_the_same_project_flags(self) -> None:
@@ -218,20 +355,21 @@ class HelperFlagTests(unittest.TestCase):
                 self.assertIn(flag, text, f"{sub} {flag}")
 
     def test_generated_skills_allow_model_invocation_with_readonly_reviews(self) -> None:
-        for name in (
-            "clear-eyed-reading",
-            "clear-eyed-deep-reading",
-            "clear-eyed-review",
-            "clear-eyed-deep-review",
-        ):
+        expected = ["clear-eyed-reading", "clear-eyed-review"]
+        actual = sorted(p.name for p in (ROOT / "skills").iterdir() if p.is_dir())
+        self.assertEqual(actual, expected)
+        for name in expected:
             skill_md = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
             openai_yaml = (ROOT / "skills" / name / "agents" / "openai.yaml").read_text(encoding="utf-8")
             self.assertNotIn("disable-model-invocation:", skill_md, name)
             self.assertIn("allow_implicit_invocation: true", openai_yaml, name)
             if "review" in name:
                 self.assertIn("disallowed-tools: Edit Write NotebookEdit", skill_md, name)
+                self.assertTrue((ROOT / "skills" / name / "references" / "deep-audit.md").is_file())
+                self.assertTrue((ROOT / "skills" / name / "scripts" / "inspect_project.py").is_file())
             else:
                 self.assertNotIn("disallowed-tools:", skill_md, name)
+                self.assertTrue((ROOT / "skills" / name / "references" / "deep-reading.md").is_file())
 
 
 if __name__ == "__main__":

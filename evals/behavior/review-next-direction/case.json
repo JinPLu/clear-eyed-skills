@@ -1,5 +1,5 @@
 {
-  "skill": "clear-eyed-deep-review",
+  "skill": "clear-eyed-review",
   "checks": [
     {"id": "stale-labels-found", "must": "Says that most of the sampled errors for the weak teams (31 of 50, or about 60%) carry old team names from before the May-June team changes, so the model's answer is often the correct current team."},
     {"id": "ruled-out-recognised", "must": "Says that focal loss or class-balanced sampling, and generated tickets, were already tried in this project and did not help."},

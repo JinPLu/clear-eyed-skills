@@ -1,6 +1,6 @@
 interface:
   display_name: "Clear-Eyed Reading"
-  short_description: "De-hyped primary-text read for papers and neighbor checks"
+  short_description: "Primary-text paper reading from quick screen to full rebuild"
   default_prompt: "Use $clear-eyed-reading to verify from primary text what this work really does, where its gains come from, what is genuinely new, and whether its evidence holds up."
 policy:
   allow_implicit_invocation: true

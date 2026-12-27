@@ -10,7 +10,7 @@ Cases with "should_trigger": false use natural language and expect no Clear-Eyed
 For an exact edit, set "expected_edit" to a pair of paths (target relative to the project, expected
 file relative to evals/behavior).
 
-One run copies the project to a temporary folder and installs all four skills from one version there.
+One run copies the project to a temporary folder and installs the skills from one version there.
 A second model call grades the answer without seeing the version. Content and format are scored
 separately. A missing grade earns no points. Tool observations and Git state are independent of grading.
 
@@ -169,8 +169,10 @@ def read_stream(stdout: str, project: Path, record: dict) -> dict:
         kind = event["type"]
         if kind == "system" and event.get("subtype") == "init":
             if isinstance(event.get("skills"), list):
-                record["available"] = sorted(s for s in event["skills"]
-                                             if s.startswith("clear-eyed-") or s in {"mainline", "long-run"})
+                record["available"] = sorted(
+                    s for s in event["skills"]
+                    if s.startswith("clear-eyed-") or s in {"mainline", "mainline-discuss", "mainline-run", "long-run"}
+                )
         elif kind == "result":
             reply = event
         elif kind in ("assistant", "user"):

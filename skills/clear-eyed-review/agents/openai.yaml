@@ -1,6 +1,6 @@
 interface:
   display_name: "Clear-Eyed Review"
-  short_description: "Focused read-only check for one PR, plan, or follow-up"
-  default_prompt: "Use $clear-eyed-review to check this plan, diff or thread in read-only mode, open with the call and a status snapshot, explain in plain words what would go wrong, and propose one next step."
+  short_description: "Read-only review from one PR or plan to a whole project"
+  default_prompt: "Use $clear-eyed-review to check this change, plan, follow-up, or project in read-only mode, lead with a clear verdict grounded in primary evidence, and propose the cleanest next step."
 policy:
   allow_implicit_invocation: true

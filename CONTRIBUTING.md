@@ -4,18 +4,18 @@
 
 ## 修改原则
 
-1. **同核分入口（`2 × 2`）**：对外阅读（`clear-eyed-reading` / `clear-eyed-deep-reading`）与对内复查（`clear-eyed-review` / `clear-eyed-deep-review`）共享 `skill-src/shared/` 中的祛魅内核（去包装讲机制、查证方法、白话表达、不可信输入安全），但必须保持独立显式入口与清晰预算边界——不要把读外部文章与审自有代码仓揉成同一个 `SKILL.md`，也不要合并快筛与深挖两档。
+1. **同核双入口（向外阅读 + 向内复查）**：对外阅读（`clear-eyed-reading`）与对内复查（`clear-eyed-review`）共享 `skill-src/shared/` 中的祛魅内核（去包装讲机制、一手查证、白话表达、不可信输入安全），各自根据提问范围自适应调节深度，同时保持独立入口——不要把读外部文章与审自有代码仓揉成同一个 `SKILL.md`。
 2. **只为真实失败加规则**：新规则必须对应真实观察到的失真、漏检或越界模式，不为假想边缘情况堆砌空泛检查表，且严禁把单一项目的私有术语或机器路径写进通用指令。
 3. **唯一源码与自包含分发**：`skill-src/` 是唯一指令与脚本源码；禁止直接手改 `skills/` 下的生成物。同步后每个 `skills/<name>/` 目录必须完全自包含、不增加目录内 `README` 或变更日志。
 4. **跨领域与跨平台中立**：核心 `SKILL.md` 使用精炼英文指令，不预设输出语言，不绑定特定宿主、模型、MCP 或平台 API；复查规则需同时自然适配科研/模型训练与通用软件/系统工程。内置 `inspect_project.py` 仅作为可选的本地零依赖只读加速工具，缺失本地会话库时 Skill 必须能直接基于 Git 或用户给定材料无缝工作。
-5. **自然触发与只读边界**。保留四个显式入口，测试自然提问和措辞相近的反例。复查先报告，纯改码应直接完成。只有宿主禁止写入并隔离有副作用的工具时，才能承诺强制只读。用相同标准检验建议与最强简单方案。
+5. **自然触发与只读边界**。保留两个显式入口，测试自然提问和措辞相近的反例。复查先交只读报告，纯改码应直接完成。只有宿主禁止写入并隔离有副作用的工具时，才能承诺强制只读。用相同标准检验建议与最强简单方案。
 6. **文档与回归集同步**：行为、入口或架构变更时，同步更新 `README.md`、`README_ZH.md`、Issue 模板与 `evals/cases.yaml`。
 
 ## 提交前检查
 
-- 修改 `skill-src/` 后先运行 `python3 scripts/sync_skills.py` 重新生成四个 Skill，审阅 `git diff -- skills/`。
+- 修改 `skill-src/` 后先运行 `python3 scripts/sync_skills.py` 重新生成两个 Skill，审阅 `git diff -- skills/`。
 - 运行 `python3 scripts/sync_skills.py --check` 与 `git diff --check`，确保生成物零漂移、共享模块双端覆盖、frontmatter 与 `openai.yaml` 合法、无私有词条残留、`evals/cases.yaml` 校验通过且 `tests/` 单测全绿。
-- 确认四个 `agents/openai.yaml` 均为 `allow_implicit_invocation: true`，默认提示显式点名对应技能。检查 Claude 两个复查入口的 `disallowed-tools`，以及 Codex 复制安装后的字段。
+- 确认两个 `agents/openai.yaml` 均为 `allow_implicit_invocation: true`，默认提示显式点名对应技能。检查 Claude 复查入口的 `disallowed-tools`，以及 Codex 复制安装后的字段。
 - 输出对事不对人（审视主张、假设、设计与证据，不攻击作者或协作者）。
 - 先用 `python3 scripts/run_evals.py --arm none --arm HEAD --arm work --runs 3 --no-slash --dry-run` 检查范围，确认配额后去掉 `--dry-run`。固定模型和推理档，分别比较工具轨迹、工作区终态、内容与格式。将 `HEAD` 替换为要比较的提交或标签。
 - 对照 `evals/cases.yaml` 中与改动相关的正负向用例。

@@ -10,9 +10,7 @@ body:
       label: Skill
       options:
         - clear-eyed-reading
-        - clear-eyed-deep-reading
         - clear-eyed-review
-        - clear-eyed-deep-review
     validations:
       required: true
   - type: dropdown

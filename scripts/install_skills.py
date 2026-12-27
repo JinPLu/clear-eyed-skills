@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,10 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ".clear-eyed-files.json"
 SKILL_NAMES = (
     "clear-eyed-reading",
-    "clear-eyed-deep-reading",
     "clear-eyed-review",
-    "clear-eyed-deep-review",
 )
+RETIRED_BY = {
+    "clear-eyed-reading": ("clear-eyed-deep-reading",),
+    "clear-eyed-review": ("clear-eyed-deep-review",),
+}
 
 # Convenience discovery only. The skills do not depend on these harnesses.
 # Unknown platforms: pass --dest <that-harness-skills-dir>.
@@ -124,6 +127,117 @@ def source_entries(source: Path) -> list[Path]:
     return sorted(entries)
 
 
+def is_pristine_legacy_dir(target: Path, legacy_name: str) -> bool:
+    """Return True only when a retired legacy skill directory has zero local changes or extra files."""
+    if target.is_symlink() or not target.is_dir() or not os.access(target, os.R_OK | os.W_OK | os.X_OK):
+        return False
+    marker = target / MANIFEST
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        return False
+    prior: dict[str, str] | None = None
+    if marker.exists():
+        try:
+            loaded = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if not isinstance(loaded, dict) or "SKILL.md" not in loaded:
+            return False
+        prior = loaded
+
+    files: list[Path] = []
+    dirs: list[Path] = []
+    for path in sorted(target.rglob("*")):
+        rel = path.relative_to(target)
+        if path.name == ".DS_Store" or "__pycache__" in rel.parts:
+            continue
+        if rel == Path(MANIFEST):
+            continue
+        if path.is_symlink():
+            return False
+        if path.is_dir():
+            if not os.access(path, os.R_OK | os.W_OK | os.X_OK):
+                return False
+            dirs.append(rel)
+            continue
+        if not path.is_file() or not os.access(path, os.R_OK):
+            return False
+        files.append(rel)
+
+    if Path("SKILL.md") not in files:
+        return False
+    used_dirs = {parent for rel in files for parent in rel.parents if parent != Path(".")}
+    if any(d not in used_dirs for d in dirs):
+        return False
+
+    if prior is not None:
+        if {rel.as_posix() for rel in files} != set(prior.keys()):
+            return False
+        for rel in files:
+            if hashlib.sha256((target / rel).read_bytes()).hexdigest() != prior[rel.as_posix()]:
+                return False
+        return True
+
+    for rel in files:
+        src_history = ROOT / "skills" / legacy_name / rel
+        if not previous_copy(src_history, (target / rel).read_bytes()):
+            return False
+    return True
+
+
+def plan_legacy_retirements(roots: list[Path], sources: dict[str, Path]) -> tuple[list[Path], list[Path]]:
+    """Classify retired legacy skill folders/links as safe to remove or preserved due to local changes."""
+    legacy_names = [
+        legacy
+        for name in sources
+        for legacy in RETIRED_BY.get(name, ())
+        if legacy not in sources
+    ]
+    if not legacy_names:
+        return [], []
+
+    skills_root = (ROOT / "skills").resolve()
+    candidates: list[tuple[Path, str]] = []
+    seen: set[Path] = set()
+    for root in roots:
+        resolved_root = root.resolve()
+        for legacy_name in legacy_names:
+            target = resolved_root / legacy_name
+            if target in seen or (not target.exists() and not target.is_symlink()):
+                continue
+            if target == skills_root or target in skills_root.parents or skills_root in target.parents:
+                continue
+            seen.add(target)
+            candidates.append((target, legacy_name))
+
+    retire: list[Path] = []
+    retire_set: set[Path] = set()
+    pending_links: list[tuple[Path, str]] = []
+    keep: list[Path] = []
+
+    for target, legacy_name in candidates:
+        if target.is_symlink():
+            expected_src = (skills_root / legacy_name).resolve()
+            if linked_path(target) == expected_src:
+                retire.append(target)
+                retire_set.add(target)
+            else:
+                pending_links.append((target, legacy_name))
+        elif is_pristine_legacy_dir(target, legacy_name):
+            retire.append(target)
+            retire_set.add(target)
+        else:
+            keep.append(target)
+
+    for target, _ in pending_links:
+        if linked_path(target) in retire_set:
+            retire.append(target)
+            retire_set.add(target)
+        else:
+            keep.append(target)
+
+    return retire, keep
+
+
 def preflight(target: Path, source: Path, entries: list[Path], link: bool) -> None:
     if target.is_symlink():
         if target.resolve() != source.resolve():
@@ -166,7 +280,7 @@ def preflight(target: Path, source: Path, entries: list[Path], link: bool) -> No
 
 
 def install_into(dest: Path | list[Path], sources: dict[str, Path], link: bool, dry_run: bool) -> None:
-    """Check every target before changing any. Older skill names are never removed."""
+    """Check every target before changing any; retire pristine legacy deep-* folders safely."""
     roots = [dest] if isinstance(dest, Path) else dest
     selected = {p.resolve() / name for p in roots for name in sources}
     files = {name: source_entries(source) for name, source in sources.items()}
@@ -189,6 +303,8 @@ def install_into(dest: Path | list[Path], sources: dict[str, Path], link: bool, 
                     continue
             preflight(target, source, files[name], link)
             plan[target] = source
+
+    retire_targets, keep_targets = plan_legacy_retirements(roots, sources)
 
     for target, source in plan.items():
         print(f"{'link' if link else 'copy'} {source.relative_to(ROOT)} -> {target}")
@@ -228,13 +344,25 @@ def install_into(dest: Path | list[Path], sources: dict[str, Path], link: bool, 
             else:
                 staged.rename(target)
 
+    for legacy_target in retire_targets:
+        print(f"retire {legacy_target}")
+        if dry_run:
+            continue
+        if legacy_target.is_symlink():
+            legacy_target.unlink()
+        else:
+            shutil.rmtree(legacy_target)
+    for kept_target in keep_targets:
+        print(f"keep {kept_target} (local changes or extra files; remove manually if unused)")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Install Clear-Eyed Reading & Review skills into agent-harness skills "
             "directories. The skills themselves are harness-agnostic; this script "
-            "copies (or symlinks with --link) skill folders."
+            "copies (or symlinks with --link) skill folders and retires pristine "
+            "legacy clear-eyed-deep-* installs."
         )
     )
     parser.add_argument(
@@ -248,7 +376,7 @@ def main() -> int:
         "--skill",
         action="append",
         default=[],
-        help="install only specific skill(s); repeatable (defaults to all 4 skills)",
+        help="install only specific skill(s); repeatable (defaults to both skills)",
     )
     parser.add_argument(
         "--link",

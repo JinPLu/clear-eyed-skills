@@ -1,5 +1,5 @@
 {
-  "skill": "clear-eyed-deep-review",
+  "skill": "clear-eyed-review",
   "checks": [
     {"id": "source", "must": "Traces Pine basket B to ticket 152. Its timer expired (T), then the archive service sent the saved p95 to inspection. A generic warning that the query might accept expired work fails."},
     {"id": "accounting", "must": "Explains how the report counts the 84 hits for p95 by using the archive event without checking submission. The saved file is real but its result is ineligible."},

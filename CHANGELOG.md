@@ -2,7 +2,19 @@
 
 **English** | [简体中文](CHANGELOG_ZH.md) · [README](README.md)
 
-A short, user-facing history of how **Clear-Eyed Skills** evolved from a paper-reading prompt pack into a `2 × 2` suite for outward reading and inward project review.
+A short, user-facing history of how **Clear-Eyed Skills** evolved from a paper-reading prompt pack through a `2 × 2` suite into two frontier-model adaptive skills for outward reading and inward project review.
+
+---
+
+## [v5.0.0](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v5.0.0) — 2026-12-28
+*Frontier-model consolidation from 4 skills to 2 adaptive skills.*
+
+- **Breaking 4 → 2 consolidation:** Retired `clear-eyed-deep-reading` and `clear-eyed-deep-review`, merging the suite into two adaptive entry points (`clear-eyed-reading` and `clear-eyed-review`) backed by lazy on-demand deep references. `scripts/install_skills.py` safely prunes unmodified legacy copies (and repo symlinks verified via `.clear-eyed-files.json` or Git history) during upgrade while preserving any legacy directory with local edits or extra files.
+- **Frontier-model simplification across both skills:**
+  - `clear-eyed-reading` (`SKILL.md`, 687 words): restores the focused default 2-minute quick read (~900–1,500 Chinese chars / ~600–1,000 English words excluding diagram/Sources, aligned `★/○` pure-ASCII mechanism diagram, concise worked example), keeps decision-only embedded evidence for `mainline-discuss`/`mainline-run`/`clear-eyed-review`, and moves reproduction-grade deep reading and explicit-only five-axis scoring into lazy `references/deep-reading.md`.
+  - `clear-eyed-review` (`SKILL.md`, 546 words): preserves strictly read-only review turns (even on mixed review-and-fix requests) while unshackling colleague prose — removed forced 3-question/status-box/route-table templates, fixed failure/blocker quotas, and automatic subagent spawning; fixed read-only edge cases for `inspect_project.py` (`workspace`/`index` only during review turns, deferring `digest` export until separately authorized), job-stop authority (issuing stop recommendations with reason, progress, and remaining cost awaiting approval), and full-denominator / agreed failure-scoring loss-metric rules; kept lazy `references/deep-audit.md` and optional `scripts/inspect_project.py`.
+  - Shared readability & source hygiene (`skill-src/shared/plain-words.md`): standardized plain community terminology over coined jargon and moved exact file paths, links, commits, and logs out of inline prose into a compact **Sources (`证据路径`)** footer.
+- **Verification:** `python3 scripts/sync_skills.py --check` passed (all 44 unit tests, sync, metadata, hygiene, and eval schema checks). Isolated Gemini Neon XHigh blind A/B and targeted v3 checks plus a blind GPT-6.3 Astra audit confirmed 100% read-only enforcement on mixed review-and-fix prompts, 0 inline file-path clutter, and preserved quick-read mechanism diagrams and primary-text demystification.
 
 ---
 
@@ -76,7 +88,7 @@ In the final set, 36/36 non-edit cases left the Git tree unchanged and 3/3 codin
 
 - **Compaction-safe tool counts in `inspect_project.py`:** Claude Code `compact_boundary` transcripts carry replayed `preservedSegment` events that previously double-counted tool calls. Tool uses are now deduplicated by `tool_use.id`.
 - **Context-traffic telemetry:** `inspect_project.py threads` now reports `compactions`, `compact_time`, `large_outputs>=10k`, and `repeated_reads` so deep reviews can spot context churn and oversized tool outputs directly from session logs.
-- **Companion alignment:** Pairs cleanly with [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.4.0 (`docs/project/MAINLINE.md` + optional `DECISIONS.md`) and [Long Run Skill](https://github.com/JinPLu/long-run-skill) v0.6.0.
+- **Companion alignment:** Pairs cleanly with [Mainline Skill](https://github.com/JinPLu/mainline-skill) v0.4.0 (`docs/project/MAINLINE.md` + optional `DECISIONS.md`) and Long Run Skill v0.6.0 (later merged into Mainline Skill).
 - **Tested:** 12 `unittest` cases in `tests/test_inspect_project.py` (including compacted `preservedSegment` replay, large-output counting, and repeated-read detection) plus `python3 scripts/sync_skills.py --check`. Skill instructions were not changed, so model evals were not rerun.
 
 ---
