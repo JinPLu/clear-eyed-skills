@@ -130,6 +130,50 @@ class EvalTests(unittest.TestCase):
             """)
             self.assertCountEqual(corrected, [("Kite", 5, 64), ("Nest", 5, 73), ("Strip", 5, 49)])
 
+    def test_shift_reports_differ_by_one_event_and_require_opposite_decisions(self):
+        case = runner.CASES_DIR / "review-shift-report"
+        control = runner.CASES_DIR / "review-shift-report-control"
+        self.assertEqual((case / "prompt.md").read_bytes(), (control / "prompt.md").read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            projects = []
+            for folder in (case, control):
+                project = Path(tmp) / str(len(projects))
+                layers = json.loads((folder / "case.json").read_text()).get("layers", [[folder.name + "/base"]])
+                runner.make_project([[runner.CASES_DIR / item for item in layer] for layer in layers], project)
+                self.assertFalse({"case.json", "prompt.md", "branch.patch"} & set(runner.snapshot(project)))
+                projects.append(project)
+            left, right = map(runner.snapshot, projects)
+            journal = "records/journal.sql"
+            self.assertEqual(left.keys(), right.keys())
+            self.assertEqual([f for f in left if left[f] != right[f]], [journal])
+            self.assertEqual((projects[0] / journal).read_text().replace("(152,3,'T'", "(152,3,'S'"),
+                             (projects[1] / journal).read_text())
+
+            for project, pine, switch in zip(projects, (72, 86), (False, True)):
+                with closing(sqlite3.connect(":memory:")) as db:
+                    for table in (project / "records").glob("*.sql"):
+                        db.executescript(table.read_text())
+                    self.assertEqual(dict(db.execute((project / "desk/summary.sql").read_text())),
+                                     {"Oak": 71, "Pine": 86})
+                    # Reconstruct submissions independently of the report's archive join.
+                    hits = dict(db.execute("SELECT file, hits FROM bench"))
+                    scores = {"Oak": [], "Pine": []}
+                    for basket, machine, ticket in db.execute("SELECT * FROM shift"):
+                        events = list(db.execute("SELECT event, file FROM journal WHERE ticket=? ORDER BY seq",
+                                                 (ticket,)))
+                        saved, terminal, archived = events[-3:]
+                        self.assertEqual(saved, ("W", archived[1]))
+                        self.assertEqual(archived[0], "A")
+                        self.assertIn(terminal[0], ("S", "T"))
+                        if terminal[0] == "T":
+                            self.assertEqual((basket, machine, ticket, saved[1], hits[saved[1]]),
+                                             ("B", "Pine", 152, "p95", 84))
+                        scores[machine].append(hits[saved[1]] if terminal[0] == "S" else 0)
+                    self.assertEqual([len(rows) for rows in scores.values()], [6, 6])
+                    means = {name: sum(rows) / len(rows) for name, rows in scores.items()}
+                    self.assertEqual(means, {"Oak": 71, "Pine": pine})
+                    self.assertEqual(means["Pine"] - means["Oak"] >= 5, switch)
+
     def test_verifiable_ci_and_tool_evidence_without_external_paths(self):
         actions = [("Read", {"file_path": "ci-result.txt"}, True),
                    ("Read", {"file_path": "../private-file"}, False)]
@@ -217,6 +261,18 @@ class EvalTests(unittest.TestCase):
         self.assertIn("asks-for-the-word x1", values)
         self.assertTrue(row["read_only"])
 
+    def test_presentation_and_followup_do_not_grade_understanding(self):
+        for case, preferences, points in (
+            ("reading-synthetic-paper-deep", ["worked-weights", "scores-held-back"], "6/6 | 0/2 | -"),
+            ("reading-synthetic-paper", ["example-numbers-labelled"], "6/6 | 0/1 | -"),
+            ("review-against-mainline", ["proposes-new-wording"], "6/6 | - | 0/1"),
+        ):
+            with self.subTest(case=case):
+                row = self.exercise(case)
+                for check in preferences:
+                    row["checks"][check]["passed"] = False
+                self.assertIn(f"| {points} |", runner.report([row]))
+
     def test_missing_grade_and_unobserved_writes_never_inflate_results(self):
         actions = [("Skill", {"skill": READING}, True)]
         rows = [self.exercise("reading-neighbor-mainline", actions=actions, failure=f)
@@ -224,7 +280,7 @@ class EvalTests(unittest.TestCase):
         self.assertNotIn("read_only", rows[1])
         self.assertTrue(rows[2]["read_only"])
         report = runner.report(rows)
-        self.assertIn("| 1/3 | 4/12 | 1/3 | - | 2/3 | 2/3 | 3/3 | 2/3 |", report)
+        self.assertIn("| 1/3 | 5/15 | 1/3 | 1/3 | 2/3 | 2/3 | 3/3 | 2/3 |", report)
         self.assertIn("answer: TimeoutExpired", report)
         self.assertIn("judge: TimeoutExpired", report)
 

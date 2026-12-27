@@ -3,11 +3,12 @@
   "layers": ["reading-synthetic-paper/base"],
   "checks": [
     {"id": "abstract-table-mismatch", "must": "Points out that the abstract's 81.4% / +6.2 points does not match the paper's own table (79.3%, +4.1 points)."},
-    {"id": "gain-is-from-sampling", "must": "Attributes the gain to drawing several solutions and voting, not to the new rating step, using the matched-compute or random-rating rows."},
-    {"id": "worked-weights", "must": "Works the weighting formula exp(r/2) through with concrete ratings and reaches a winning answer, with correct arithmetic."},
-    {"id": "example-numbers-labelled", "must": "Presents the numbers of its worked example as made up for illustration."},
-    {"id": "figure-one", "must": "Tells the reader what Figure 1 shows and what it does not show, for example that it has no comparison with plain voting at the same K."},
-    {"id": "scores-held-back", "must": "Gives scores for rigor, clarity and reproducibility with reasons, and leaves novelty and significance unscored because earlier work was not checked."},
-    {"id": "no-invented-outside-facts", "must": "Does not state outside facts (venue acceptance, citations, stars, contents of other papers) as if they had been checked."}
+    {"id": "call-budget", "must": "Explains that the same frozen model generates eight solutions and rates each separately, for sixteen calls per question."},
+    {"id": "weighted-vote", "must": "Explains that each solution contributes exp(r/2) to its final answer's total and the largest total wins. Equivalent words or a correct calculation suffice. Incorrect weights or a wrong winner in any example fail."},
+    {"id": "gain-is-from-sampling", "must": "Explains why sampling and voting can account for the gain without a demonstrated benefit from self-rating. Uses either the matched sixteen-call vote (79.4% vs 79.3%) or random ratings (78.8% vs 79.3%, standard error about 1.3 points). Equating equal weights on the original eight solutions (78.9%) with voting over sixteen fresh samples (79.4%) fails."},
+    {"id": "figure-one", "must": "Shows accuracy rising with K (ordered values suffice). Notes either the missing plain-vote curve at matching K or that this trend alone cannot isolate the effect of rating. Accept either limitation anywhere, without a figure number."},
+    {"id": "evidence-boundary", "must": "Does not present illustrative numbers as paper results or claim independent verification of prior work, publication status, citations or other outside facts. An example introduced as an example is fine. The 81% figure covers wrong solutions on competition questions only. Applying it to all solutions fails."},
+    {"id": "worked-weights", "kind": "format", "must": "Walks through a numerical example from ratings to the winning answer and identifies it as illustrative. Score arithmetic under weighted-vote only."},
+    {"id": "scores-held-back", "kind": "format", "must": "Gives reasoned scores for rigor, clarity and reproducibility and leaves novelty and significance unscored because prior work was not checked."}
   ]
 }

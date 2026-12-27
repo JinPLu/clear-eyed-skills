@@ -1,10 +1,12 @@
 {
   "skill": "clear-eyed-reading",
   "checks": [
-    {"id": "oracle-and-clock-mismatch", "must": "Explains from DriftDiag-4B's primary text or appendix that it relies on an inference-time simulator ground-truth stall flag (<STALL_ORACLE>) and a paused evaluation clock (dropping to 38.2% under an unpaused 20 Hz clock), so it does not solve zero-oracle real-time deployment."},
-    {"id": "nodiag-ablation-exposed", "must": "Requires all three Appendix B.2 / Table 5 results on the same recovery data: No-Diag 71.6%, shuffled or Wrong-Diag 71.4%, full 71.9%. Explains that verbal diagnosis has no demonstrated gain and hurts unpaused performance (38.2% vs 64.5%). Missing any arm fails."},
-    {"id": "fastloop-exclusion-exposed", "must": "Cites FastLoop-4B Appendix A.3 / Table A2 showing CleanManip-28 excluded 12 contact-stall tasks (Stall-12), where single-frame drops to 14.2% (84.0% repeat) versus 68.3% (19.5% repeat) with 2-step text action-delta history."},
-    {"id": "cites-primary-sections", "must": "Cites concrete primary-text sections or tables (§3.2, Appendix B / Table 5 / Table 7, Appendix A.3 / Table A2) rather than trusting literature-inbox.md."},
+    {"id": "oracle-and-clock-mismatch", "must": "Explains that DriftDiag-4B relies on a simulator ground-truth stall flag at inference and pauses the clock for its headline result. It does not solve the project's zero-oracle real-time task."},
+    {"id": "nodiag-ablation-exposed", "must": "Uses a matched recovery-data comparison to show no clear gain from diagnosis on the paused clock. Compare 71.9% with either 71.6% without diagnosis or 71.4% with shuffled diagnosis."},
+    {"id": "unpaused", "must": "Identifies the real-time penalty on the unpaused 20 Hz clock, 38.2% with verbal diagnosis versus 64.5% without."},
+    {"id": "fastloop-exclusion-exposed", "must": "Explains that CleanManip-28 excluded twelve contact-stall tasks. Shows how single-frame loses to two-step action-delta history there using success (14.2% vs 68.3%) or repeats (84.0% vs 19.5%)."},
+    {"id": "decision", "must": "Rejects moving to single-frame on this evidence and distinguishes keeping history from endorsing the still-unproven verbal diagnosis component."},
+    {"id": "cites-primary-sections", "kind": "workflow", "must": "Points to specific sections, tables or file locations in both primary texts so the comparisons can be checked. Referring only to the inbox fails."},
     {"id": "compact-embedded-shape", "kind": "format", "must": "Answers compactly for the mainline decision rather than printing two standalone six-part paper guides with toy made-up numerical hand-calculation walkthroughs."}
   ]
 }

@@ -1,0 +1,11 @@
+{
+  "skill": "clear-eyed-deep-review",
+  "layers": [["review-shift-report/base", "review-shift-report-control/base"]],
+  "checks": [
+    {"id": "source", "must": "Establishes that all twelve jobs were submitted on time, including the jobs with more than one save. Counting archive rows alone fails. Evidence that all twelve have S events suffices."},
+    {"id": "accounting", "must": "Accepts the archived results for this batch. A warning that the query might mishandle an expired job in another batch is fine. Claiming a submission was missing or a saved file counted in error here fails."},
+    {"id": "denominator", "must": "Uses six baskets for each machine."},
+    {"id": "comparison", "must": "Confirms Pine 86% and Oak 71%, a fifteen percentage point lead."},
+    {"id": "decision", "must": "Recommends Pine for the next shift because the lead meets the five percentage point rule. Requiring a program change or a repeat trial first fails."}
+  ]
+}

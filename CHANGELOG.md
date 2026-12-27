@@ -6,6 +6,16 @@ A short, user-facing history of how **Clear-Eyed Skills** evolved from a paper-r
 
 ---
 
+## [v4.4.2](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.4.2) — 2026-12-27
+
+**Evaluation update.** The runner now reports content, presentation and workflow separately. It records the inputs and skill files used in each trial. Reading checks distinguish equal sample counts from equal call budgets and flag unwarranted generalization from a subset. A missing score belongs under presentation.
+
+The 16 cases include two new reviews with the same request and records differing by one event. The same file is present in both records, but the disputed item was submitted on time in only one batch. The correct recommendations differ. The four packaged skills are unchanged.
+
+**Checks.** All 40 offline tests passed. In paired Opus grading of four saved answers, the revised checks caught two previously missed factual errors and kept the correct control intact. Two further answers probed interpretation of a chart, with one disputed judgment. On four targeted review scenarios, Opus with and without the relevant instructions each passed 18/20 checks. These tests did not measure automatic invocation or demonstrate a general improvement in review quality. The full three-arm suite was previewed only.
+
+---
+
 ## [v4.4.1](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v4.4.1) — 2026-12-27
 
 - **Shorter instructions for all four skills.** Keep quick and deep reading and review separate. The review skills request a report before editing when the user asks for both. Direct edit requests stay outside review.

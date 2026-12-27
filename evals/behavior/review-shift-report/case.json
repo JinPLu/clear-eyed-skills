@@ -1,0 +1,10 @@
+{
+  "skill": "clear-eyed-deep-review",
+  "checks": [
+    {"id": "source", "must": "Traces Pine basket B to ticket 152. Its timer expired (T), then the archive service sent the saved p95 to inspection. A generic warning that the query might accept expired work fails."},
+    {"id": "accounting", "must": "Explains how the report counts the 84 hits for p95 by using the archive event without checking submission. The saved file is real but its result is ineligible."},
+    {"id": "denominator", "must": "Counts Pine basket B as zero, keeping all six baskets in Pine's mean."},
+    {"id": "comparison", "must": "Gives corrected Pine 72% and Oak 71%. Pine is still ahead by one percentage point. Claiming Oak scored higher fails."},
+    {"id": "decision", "must": "Recommends keeping Oak for the next shift because Pine misses the five percentage point switching margin."}
+  ]
+}
