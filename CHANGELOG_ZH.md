@@ -6,6 +6,16 @@
 
 ---
 
+## [v5.1.0](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v5.1.0) — 2027-01-02
+*新增 OpenCode V2 会话取证与 XDG 目录自动发现支持。*
+
+- **`scripts/inspect_project.py` 新增 OpenCode 只读 SQLite 适配器：** 完整接入 `workspace`、`index` 与 `digest`（读取 `$OPENCODE_DATA_DIR/opencode.db` / `$XDG_DATA_HOME/opencode/opencode.db`，遵循 `OPENCODE_DB`），支持 `parent_id` 子代理取证（`--include-children`）、`question` 用户决策提取、`edit`/`write`/`shell`/`read`/`compaction` 解析，以及重复读取和大输出流量统计。
+- **安装器 OpenCode 发现优化（`scripts/install_skills.py`）：** 遵循 `$XDG_CONFIG_HOME/opencode/skills`（默认 `~/.config/opencode/skills`），并在配置目录已存在但尚未创建 `skills/` 子目录的新环境中也能自动发现安装。
+- **文档与测试：** 更新中英文 README（补充 OpenCode 标识、`@clear-eyed-*` 调用语法、OpenCode `policies` 只读边界及 `inspect_project.py` 说明），并在 `tests/test_inspect_project.py` 与 `tests/test_install_and_flags.py` 新增对应单元测试。
+- **验证范围：** `python3 scripts/sync_skills.py --check` 全部通过（46 项单元测试、生成同步、元数据、隐私卫生及评测结构检查），并对本机 OpenCode v2.7.0 真实 SQLite 数据库通过只读 `workspace` / `index --harness opencode` 实测。
+
+---
+
 ## [v5.0.0](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v5.0.0) — 2026-12-28
 *面向前沿模型的 4 合 2 架构合并：两个自适应深度技能。*
 

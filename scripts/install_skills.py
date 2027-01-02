@@ -26,13 +26,20 @@ RETIRED_BY = {
     "clear-eyed-review": ("clear-eyed-deep-review",),
 }
 
+def opencode_skills_dir(home: Path | None = None) -> Path:
+    base_home = home or Path.home()
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg).expanduser() if xdg else base_home / ".config"
+    return base / "opencode" / "skills"
+
+
 # Convenience discovery only. The skills do not depend on these harnesses.
 # Unknown platforms: pass --dest <that-harness-skills-dir>.
 DISCOVERY_DIRS = (
     Path.home() / ".agents" / "skills",
     Path.home() / ".claude" / "skills",
     Path.home() / ".codex" / "skills",
-    Path.home() / ".config" / "opencode" / "skills",
+    opencode_skills_dir(),
     Path.home() / ".copilot" / "skills",
     Path.home() / ".cursor" / "skills",
     Path.home() / ".gemini" / "skills",
@@ -56,10 +63,26 @@ def skill_sources(selected: list[str]) -> dict[str, Path]:
 
 
 def discovered_destinations() -> list[Path]:
-    dirs = {path for path in DISCOVERY_DIRS if path.is_dir()}
+    home = Path.home()
+    oc_skills = opencode_skills_dir(home)
+    candidates = (
+        home / ".agents" / "skills",
+        home / ".claude" / "skills",
+        home / ".codex" / "skills",
+        home / ".copilot" / "skills",
+        home / ".cursor" / "skills",
+        home / ".gemini" / "skills",
+        home / ".gemini" / "config" / "skills",
+        home / ".hermes" / "skills",
+        home / ".kiro" / "skills",
+    )
+    dirs = {path for path in candidates if path.is_dir()}
+    # Discover OpenCode via $XDG_CONFIG_HOME (or ~/.config), including fresh installs before skills/ exists.
+    if oc_skills.is_dir() or oc_skills.parent.is_dir():
+        dirs.add(oc_skills)
     # Codex scans both locations, and doesn't merge duplicate names.
-    if Path.home() / ".agents" / "skills" in dirs:
-        dirs.discard(Path.home() / ".codex" / "skills")
+    if home / ".agents" / "skills" in dirs:
+        dirs.discard(home / ".codex" / "skills")
     return sorted(dirs)
 
 

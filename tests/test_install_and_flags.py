@@ -151,9 +151,21 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue((dest / "demo").is_symlink())
         self.assertEqual((dest / "demo").resolve(), self.source)
 
-    def run_cli(self, *args: str) -> None:
+    def run_cli(self, *args: str, env_extra: dict[str, str] | None = None) -> None:
+        env = {k: v for k, v in os.environ.items() if k != "XDG_CONFIG_HOME"}
+        env["HOME"] = str(self.tmp)
+        if env_extra:
+            env.update(env_extra)
         subprocess.run([sys.executable, str(ROOT / "scripts/install_skills.py"), *args],
-                       env={**os.environ, "HOME": str(self.tmp)}, capture_output=True, text=True, check=True)
+                       env=env, capture_output=True, text=True, check=True)
+
+    def test_discovery_includes_opencode_via_xdg_config_home_even_before_skills_subdir_exists(self) -> None:
+        xdg = self.tmp / "xdg-cfg"
+        (xdg / "opencode").mkdir(parents=True)
+        self.run_cli("--skill", "clear-eyed-review", env_extra={"XDG_CONFIG_HOME": str(xdg)})
+        installed = xdg / "opencode" / "skills" / "clear-eyed-review" / "SKILL.md"
+        self.assertTrue(installed.is_file())
+        self.assertEqual(installed.read_text(encoding="utf-8"), (ROOT / "skills/clear-eyed-review/SKILL.md").read_text(encoding="utf-8"))
 
     def test_discovery_copies_one_codex_entry_and_preserves_claude_fields(self) -> None:
         agents, codex, claude = [self.tmp / root / "skills" for root in (".agents", ".codex", ".claude")]

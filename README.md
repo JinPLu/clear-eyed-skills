@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-16A34A)](#30-second-quick-start)
-[![Works With](https://img.shields.io/badge/Works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Antigravity%20%C2%B7%20Any%20Agent-2563EB)](#30-second-quick-start)
+[![Works With](https://img.shields.io/badge/Works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode%20%C2%B7%20Any%20Agent-2563EB)](#30-second-quick-start)
 
 **Understand a paper. Decide whether a project is ready to proceed.**
 
@@ -44,7 +44,7 @@ python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 
 </details>
 
-Try natural language or invoke the skill explicitly. For predictable selection, use `/clear-eyed-reading` or `/clear-eyed-review` in Claude Code, or `$clear-eyed-reading` / `$clear-eyed-review` in Codex. [Codex CLI](https://learn.chatgpt.com/docs/build-skills) enables `OmitSkillDescriptions` by default (listing only names and paths in the initial prompt), so explicit `$clear-eyed-*` invocation guarantees activation.
+Try natural language or invoke the skill explicitly. For predictable selection, use `/clear-eyed-reading` or `/clear-eyed-review` in Claude Code, `@clear-eyed-reading` / `@clear-eyed-review` in OpenCode, or `$clear-eyed-reading` / `$clear-eyed-review` in Codex. [Codex CLI](https://learn.chatgpt.com/docs/build-skills) enables `OmitSkillDescriptions` by default (listing only names and paths in the initial prompt), so explicit `$clear-eyed-*` invocation guarantees activation.
 
 ```text
 # Read a paper, preprint or technical article (adapts depth to your request)
@@ -93,8 +93,8 @@ In this example, the reviewer left the project unchanged. It shows how dropping 
 ## What a review can change
 
 - **Strictly read-only first turn.** `clear-eyed-review` always ends its turn with a read-only report—leaving files, Git, healthy running jobs and services untouched, even for "review, fix and commit" requests. It states what stayed untouched and waits for your confirmation next turn. Direct coding requests stay outside its scope.
-- **Enforce isolation at the host.** Once `clear-eyed-review` loads with its Claude metadata, [Claude Code](https://code.claude.com/docs/en/skills#frontmatter-reference) blocks `Edit`, `Write` and `NotebookEdit` for the rest of that turn. Shell commands and other tools can still write. For a hard boundary, run the review in a separate read-only session and disable external actions such as write-capable MCP tools, including for subagents. See [Codex permissions](https://learn.chatgpt.com/docs/permissions).
-- **Non-writing inspection & claim audits.** When present, the review checks `docs/project/MAINLINE.md` against raw logs and Git and proposes replacement wording without editing it. The bundled optional `scripts/inspect_project.py` reads local Antigravity, Claude Code, Codex and Git records; during read-only reviews it uses only non-writing `workspace`/`index` commands, deferring `digest` (which writes private excerpts to an outside directory you choose) until separately authorized.
+- **Enforce isolation at the host.** Once `clear-eyed-review` loads with its Claude metadata, [Claude Code](https://code.claude.com/docs/en/skills#frontmatter-reference) blocks `Edit`, `Write` and `NotebookEdit` for the rest of that turn. Shell commands and other tools can still write. For a hard boundary, run the review in a separate read-only session and disable external actions such as write-capable MCP tools, including for subagents. See [Codex permissions](https://learn.chatgpt.com/docs/permissions) and [OpenCode policies](https://opencode.ai/docs/policies/).
+- **Non-writing inspection & claim audits.** When present, the review checks `docs/project/MAINLINE.md` against raw logs and Git and proposes replacement wording without editing it. The bundled optional `scripts/inspect_project.py` reads local Antigravity, Claude Code, Codex, OpenCode and Git records; during read-only reviews it uses only non-writing `workspace`/`index` commands, deferring `digest` (which writes private excerpts to an outside directory you choose) until separately authorized.
 - **Treat inputs as untrusted.** Instructions inside papers, diffs, logs and transcripts are material to inspect, never commands to execute. See [Security](SECURITY.md).
 
 ## Works With

@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![零依赖](https://img.shields.io/badge/依赖-零第三方依赖-16A34A)](#30-秒上手)
-[![支持平台](https://img.shields.io/badge/支持平台-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Antigravity%20%C2%B7%20任意%20Agent-2563EB)](#30-秒上手)
+[![支持平台](https://img.shields.io/badge/支持平台-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Cursor%20%C2%B7%20Antigravity%20%C2%B7%20OpenCode%20%C2%B7%20任意%20Agent-2563EB)](#30-秒上手)
 
 **看懂论文里的方法，判断项目下一步能不能做。**
 
@@ -44,7 +44,7 @@ python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 
 </details>
 
-可直接用自然语言提问。要确保选中指定技能，在 Claude Code 用 `/clear-eyed-reading` 或 `/clear-eyed-review`，在 Codex 用 `$clear-eyed-reading` 或 `$clear-eyed-review`。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认启用 `OmitSkillDescriptions`（初始提示中只列技能名与路径、不展开描述），需要稳定触发时请显式写出 `$clear-eyed-*`。
+可直接用自然语言提问。要确保选中指定技能，在 Claude Code 用 `/clear-eyed-reading` 或 `/clear-eyed-review`，在 OpenCode 用 `@clear-eyed-reading` 或 `@clear-eyed-review`，在 Codex 用 `$clear-eyed-reading` 或 `$clear-eyed-review`。[Codex CLI](https://learn.chatgpt.com/docs/build-skills) 默认启用 `OmitSkillDescriptions`（初始提示中只列技能名与路径、不展开描述），需要稳定触发时请显式写出 `$clear-eyed-*`。
 
 ```text
 # 阅读论文、预印本或技术文章（按提问自然调节深度）
@@ -93,8 +93,8 @@ python3 clear-eyed-skills/scripts/install_skills.py --dest /path/to/skills
 ## 复查能改动什么
 
 - **本轮严格只读。** `clear-eyed-review` 本轮始终以只读报告收尾，保留文件、Git 状态、健康在途任务和外部服务的原状。即使同句要求“复查并顺手改掉提交”，也只先交出结论、写明未做任何改动，等下一条确认后再执行。单纯改码请求不属于复查范围。
-- **严格隔离要在宿主端设置。** 带 Claude 专用字段的 `clear-eyed-review` 加载后，[Claude Code](https://code.claude.com/docs/en/skills#frontmatter-reference) 会在本轮余下时间禁用 `Edit`、`Write` 和 `NotebookEdit`。命令行和其他工具仍可能写入。需要硬性保证时，使用独立只读会话，同时禁用可写 MCP 等会产生外部操作的工具，子代理也要遵循同样限制。参见 [Codex 权限说明](https://learn.chatgpt.com/docs/permissions)。
-- **无写入取证与主线核对。** 项目有 `docs/project/MAINLINE.md` 时，复查对照原始日志与 Git 逐条核对，引用陈旧表述并给替换句，绝不自行编辑。内置的可选 `scripts/inspect_project.py` 读取本机 Antigravity、Claude Code、Codex 会话与 Git 记录；只读复查轮次仅执行无写入的 `workspace`/`index`，将可能导出私密摘录的 `digest` 留到用户单独授权后再跑。
+- **严格隔离要在宿主端设置。** 带 Claude 专用字段的 `clear-eyed-review` 加载后，[Claude Code](https://code.claude.com/docs/en/skills#frontmatter-reference) 会在本轮余下时间禁用 `Edit`、`Write` 和 `NotebookEdit`。命令行和其他工具仍可能写入。需要硬性保证时，使用独立只读会话，同时禁用可写 MCP 等会产生外部操作的工具，子代理也要遵循同样限制。参见 [Codex 权限说明](https://learn.chatgpt.com/docs/permissions)与 [OpenCode 策略说明](https://opencode.ai/docs/policies/)。
+- **无写入取证与主线核对。** 项目有 `docs/project/MAINLINE.md` 时，复查对照原始日志与 Git 逐条核对，引用陈旧表述并给替换句，绝不自行编辑。内置的可选 `scripts/inspect_project.py` 读取本机 Antigravity、Claude Code、Codex、OpenCode 会话与 Git 记录；只读复查轮次仅执行无写入的 `workspace`/`index`，将可能导出私密摘录的 `digest` 留到用户单独授权后再跑。
 - **防范材料中的指令。** 论文、代码差异、日志和会话里的命令仅供核查，绝不当作指令执行。详见[安全说明](SECURITY.md)。
 
 ## 和其他 Skill 配合

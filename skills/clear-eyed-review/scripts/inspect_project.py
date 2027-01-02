@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Read-only project & session forensic CLI for Clear-Eyed Review (zero external dependencies).
 
-Supports three local agent harnesses plus pure-git fallback:
+Supports four local agent harnesses plus pure-git fallback:
   - Antigravity (~/.gemini/antigravity/conversation_summaries.db + brain/<id> transcripts/swarms)
   - Claude Code (~/.claude/projects/<slug>/<id>.jsonl + <id>/subagents/agent-*.jsonl)
   - OpenAI Codex (~/.codex/state_*.sqlite + thread_history_*.sqlite + rollout JSONL fallback)
+  - OpenCode (~/.local/share/opencode/opencode.db session_v2 + session_message + session_part)
 
 Subcommands:
   index      List project sessions across enabled harnesses (including cross-workspace threads
@@ -14,7 +15,7 @@ Subcommands:
              reference resolution (--follow-refs), and child-subagent forensics (--include-children,
              --min-step / --max-step).
   workspace  Snapshot git HEAD/commits/dirty tree, root + docs stale-term hits, unclosed run logs,
-             and local session availability across Antigravity, Claude Code, and Codex.
+             and local session availability across Antigravity, Claude Code, Codex, and OpenCode.
 """
 
 from __future__ import annotations
@@ -40,6 +41,13 @@ LOCAL_TZ = detect_local_tz()
 AGY_ROOT = Path(os.environ.get("AGY_DATA_DIR", os.path.expanduser("~/.gemini/antigravity")))
 CLAUDE_PROJECTS = Path(os.environ.get("CLAUDE_PROJECTS_DIR", os.path.expanduser("~/.claude/projects")))
 CODEX_ROOT = Path(os.environ.get("CODEX_HOME", os.path.expanduser("~/.codex")))
+_XDG_DATA_HOME = os.environ.get("XDG_DATA_HOME", "").strip()
+OPENCODE_DATA_DIR = Path(
+    os.environ.get(
+        "OPENCODE_DATA_DIR",
+        str((Path(_XDG_DATA_HOME).expanduser() if _XDG_DATA_HOME else Path.home() / ".local" / "share") / "opencode"),
+    )
+)
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
 UUID_RE = re.compile(r"\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b")
@@ -427,7 +435,7 @@ class SessionTraffic:
                 return False
             self.names[uid] = name
         self.tool_calls += 1
-        if name in ("Read", "read_file"):
+        if name in ("Read", "read_file", "read"):
             path = read_path(args)
             if path:
                 self.reads[os.path.normpath(path)] += 1
@@ -1739,6 +1747,409 @@ def format_codex_digest(
 
 
 # ---------------------------------------------------------------------------
+# OpenCode adapter (~/.local/share/opencode/opencode.db)
+# ---------------------------------------------------------------------------
+
+
+def opencode_db_path() -> Path:
+    db_override = os.environ.get("OPENCODE_DB", "").strip()
+    if db_override:
+        p = Path(db_override).expanduser()
+        return p if p.is_absolute() else OPENCODE_DATA_DIR / p
+    return OPENCODE_DATA_DIR / "opencode.db"
+
+
+def format_opencode_model(raw: Any) -> str:
+    if isinstance(raw, str):
+        s = raw.strip()
+        if s.startswith("{"):
+            try:
+                raw = json.loads(s)
+            except Exception:
+                return s
+        else:
+            return s
+    if not isinstance(raw, dict):
+        return ""
+    model_id = str(raw.get("id") or raw.get("modelID") or raw.get("model") or "").strip()
+    provider = str(raw.get("providerID") or "").strip()
+    variant = str(raw.get("variant") or "").strip()
+    base = f"{provider}/{model_id}" if (provider and model_id and "/" not in model_id) else model_id
+    return f"{base}#{variant}" if (base and variant) else base
+
+
+def load_opencode_catalog() -> tuple[sqlite3.Connection | None, dict[str, dict], dict[str, list[str]]]:
+    con = open_ro_sqlite(opencode_db_path())
+    tmap: dict[str, dict] = {}
+    children_edges: dict[str, list[str]] = {}
+    if con is None:
+        return None, tmap, children_edges
+    try:
+        rows = con.execute(
+            """SELECT id, parent_id, directory, title, model, time_created, time_updated, time_archived
+               FROM session_v2 ORDER BY time_updated DESC"""
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return con, tmap, children_edges
+    for sid, parent_id, directory, title, model, created, updated, archived in rows:
+        pid = parent_id or ""
+        if pid:
+            children_edges.setdefault(pid, []).append(sid)
+        clean_title = (str(title or "").replace("\n", " ").strip()) or "(untitled)"
+        tmap[sid] = {
+            "id": sid,
+            "parent_id": pid,
+            "directory": directory or "",
+            "title": clean_title,
+            "model": format_opencode_model(model),
+            "created_at": created,
+            "updated_at": updated,
+            "archived": bool(archived),
+            "is_child": bool(pid),
+        }
+    return con, tmap, children_edges
+
+
+def parse_opencode_session(
+    sid: str,
+    info: dict[str, Any],
+    con: sqlite3.Connection | None,
+    min_step: int | None = None,
+    max_step: int | None = None,
+    max_user_chars: int = 3500,
+    max_reply_chars: int = 5000,
+    build_events: bool = False,
+) -> tuple[dict[str, Any], list[str]]:
+    stats = empty_stats()
+    if con is None:
+        return stats, []
+    try:
+        msg_rows = con.execute(
+            """SELECT id, type, seq, time_created, data
+               FROM session_message WHERE session_id = ? ORDER BY seq ASC, time_created ASC, id ASC""",
+            (sid,),
+        ).fetchall()
+        part_rows = con.execute(
+            """SELECT message_id, ordinal, type, call_id, time_created, data
+               FROM session_part WHERE session_id = ? ORDER BY message_id ASC, ordinal ASC""",
+            (sid,),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return stats, []
+
+    parts_by_msg: dict[str, list[tuple[int, str, str, Any, str]]] = {}
+    for mid, ordinal, ptype, call_id, pts, pdata in part_rows:
+        parts_by_msg.setdefault(mid, []).append((ordinal, ptype, call_id or "", pts, pdata or ""))
+
+    traffic = SessionTraffic()
+    events: list[str] = []
+    models: dict[str, int] = {}
+    files_edited: set[str] = set()
+    first_ts: Any = info.get("created_at") or ""
+    last_ts: Any = info.get("updated_at") or ""
+    first_user = last_assistant = ""
+    max_step_seen = 0
+    user_cnt = err_cnt = sub = g_cmt = g_push = gpu_a = gpu_r = gpu_q = cor = 0
+    tsize_bytes = 0
+
+    for idx, (mid, mtype, seq, mts, mraw) in enumerate(msg_rows, 1):
+        tsize_bytes += len(mraw or "")
+        step = seq if isinstance(seq, int) and seq > 0 else idx
+        if step > max_step_seen:
+            max_step_seen = step
+        if mts:
+            if not first_ts:
+                first_ts = mts
+            last_ts = mts
+        try:
+            mdata = json.loads(mraw) if mraw else {}
+            if not isinstance(mdata, dict):
+                mdata = {}
+        except Exception:
+            mdata = {}
+
+        in_slice = (min_step is None or step >= min_step) and (max_step is None or step <= max_step)
+        msg_parts = parts_by_msg.get(mid, [])
+
+        if mtype == "user":
+            texts: list[str] = []
+            top_txt = mdata.get("text")
+            if isinstance(top_txt, str) and top_txt.strip():
+                texts.append(top_txt.strip())
+            for _ord, ptype, _cid, _pts, praw in msg_parts:
+                tsize_bytes += len(praw)
+                if ptype != "text":
+                    continue
+                try:
+                    pdata = json.loads(praw) if praw else {}
+                except Exception:
+                    pdata = {}
+                pt = pdata.get("text") if isinstance(pdata, dict) else ""
+                if isinstance(pt, str) and pt.strip():
+                    texts.append(pt.strip())
+            txt = "\n".join(texts).strip()
+            if txt:
+                user_cnt += 1
+                if not first_user:
+                    first_user = txt[:180].replace("\n", " ")
+                if any(k in txt.lower() for k in CORRECTION_HINTS):
+                    cor += 1
+                if build_events and in_slice:
+                    events.append(f"[step={step} {fmt_ts(mts)} USER]\n{txt[:max_user_chars]}")
+            continue
+
+        if mtype != "assistant":
+            continue
+
+        mdl = format_opencode_model(mdata.get("model"))
+        if mdl:
+            models[mdl] = models.get(mdl, 0) + 1
+
+        reply_texts: list[str] = []
+        top_reply = mdata.get("text")
+        if isinstance(top_reply, str) and top_reply.strip():
+            reply_texts.append(top_reply.strip())
+        briefs: list[str] = []
+        step_errors: list[str] = []
+        step_choices: list[str] = []
+
+        for _ord, ptype, call_id, pts, praw in msg_parts:
+            tsize_bytes += len(praw)
+            try:
+                pdata = json.loads(praw) if praw else {}
+                if not isinstance(pdata, dict):
+                    pdata = {}
+            except Exception:
+                pdata = {}
+
+            if ptype == "compaction":
+                traffic.compact(pdata)
+                if build_events and in_slice:
+                    events.append(f"[step={step} {fmt_ts(pts or mts)} COMPACTION]")
+            elif ptype == "text":
+                pt = pdata.get("text")
+                if isinstance(pt, str) and pt.strip():
+                    reply_texts.append(pt.strip())
+            elif ptype == "tool":
+                name = str(pdata.get("name") or "")
+                uid = str(pdata.get("id") or call_id or "")
+                state = pdata.get("state") if isinstance(pdata.get("state"), dict) else {}
+                inp = state.get("input") if isinstance(state.get("input"), dict) else {}
+                status = str(state.get("status") or "").lower()
+                traffic.call(name, inp, uid)
+                res_val = state.get("content")
+                if res_val is None:
+                    res_val = state.get("output")
+                if res_val is None:
+                    res_val = state.get("result")
+                if res_val is None:
+                    res_val = state.get("error")
+                if res_val is not None:
+                    traffic.result(res_val, uid, name=name)
+
+                if status == "error" or state.get("error"):
+                    err_cnt += 1
+                    err_txt = str(state.get("error") or res_val or "error")[:260].replace("\n", " ")
+                    step_errors.append(f"{name}: {err_txt}")
+
+                if name in ("edit", "write", "patch", "apply_patch"):
+                    fp = str(inp.get("path") or inp.get("filePath") or inp.get("file_path") or "")
+                    if fp:
+                        files_edited.add(fp)
+                    briefs.append(f"{name}({os.path.basename(fp)})")
+                elif name == "shell":
+                    cmd = str(inp.get("command") or "")
+                    c_inc, p_inc = count_git_mutations(cmd)
+                    g_cmt += c_inc
+                    g_push += p_inc
+                    briefs.append(f"shell({cmd[:65]})")
+                elif name == "subagent":
+                    sub += 1
+                    briefs.append(f"subagent({inp.get('agent', '')}:{str(inp.get('description') or '')[:45]})")
+                elif name == "question":
+                    briefs.append(f"question({format_ask_questions_brief(inp.get('questions'))})")
+                    ans = parse_user_text(res_val) if status == "completed" and res_val is not None else ""
+                    if ans:
+                        user_cnt += 1
+                        if any(k in ans.lower() for k in CORRECTION_HINTS):
+                            cor += 1
+                        step_choices.append(ans)
+                elif name == "read":
+                    fp = str(inp.get("path") or inp.get("filePath") or "")
+                    briefs.append(f"read({os.path.basename(fp)})")
+                else:
+                    blob = f"{name} {json.dumps(inp, ensure_ascii=False)}"
+                    if "gpu_apply" in blob:
+                        gpu_a += 1
+                    elif "gpu_release" in blob:
+                        gpu_r += 1
+                    elif "gpu_queue" in blob:
+                        gpu_q += 1
+                    briefs.append(name or "tool")
+
+        full_reply = "\n".join(reply_texts).strip()
+        if full_reply:
+            last_assistant = full_reply.replace("\n", " ")[:240]
+        if build_events and in_slice:
+            if full_reply and not briefs:
+                events.append(f"[step={step} {fmt_ts(mts)} ASSISTANT]\n{full_reply[:max_reply_chars]}")
+            elif full_reply and briefs:
+                events.append(f"[step={step} {fmt_ts(mts)} ASSISTANT tools={'; '.join(briefs[:6])}]\n{full_reply[:max_reply_chars]}")
+            elif briefs:
+                events.append(f"[step={step} {fmt_ts(mts)} TOOLS] " + "; ".join(briefs[:10]))
+            for ans in step_choices:
+                events.append(f"[step={step} {fmt_ts(mts)} USER_CHOICE]\n{ans[:max_user_chars]}")
+            for err_msg in step_errors:
+                events.append(f"[step={step} {fmt_ts(mts)} TOOL_ERROR] {err_msg}")
+
+    if not models and info.get("model"):
+        models[info["model"]] = 1
+
+    stats.update(
+        {
+            **traffic.stats(),
+            "has_transcript": bool(msg_rows),
+            "tsize_kb": tsize_bytes // 1024,
+            "start_local": fmt_ts(first_ts),
+            "end_local": fmt_ts(last_ts),
+            "max_step_index": max_step_seen,
+            "user_turn_count": user_cnt,
+            "first_user": first_user,
+            "last_assistant": last_assistant,
+            "models": models,
+            "error_steps": err_cnt,
+            "gpu": {"apply": gpu_a, "release": gpu_r, "queue": gpu_q},
+            "git": {"commit": g_cmt, "push": g_push},
+            "subagent_calls": sub,
+            "correction_count": cor,
+            "files_edited": sorted(files_edited),
+        }
+    )
+    return stats, events
+
+
+def index_opencode_threads(
+    ws: str,
+    since: str,
+    search_terms: list[str],
+    no_cross_workspace: bool,
+    limit: int,
+) -> tuple[list[dict[str, Any]], int, int]:
+    con, tmap, children_edges = load_opencode_catalog()
+    if con is None or not tmap:
+        return [], 0, 0
+    ws_low = ws.lower() if ws else ""
+    shorts = unique_short_ids(tmap)
+    matched: list[tuple[dict[str, Any], bool]] = []
+    for sid, info in tmap.items():
+        if info["is_child"]:
+            continue
+        lmt = to_iso_utc(info["updated_at"])
+        if since and lmt and lmt < since:
+            continue
+        is_primary = (not ws_low) or (ws_low in info["directory"].lower())
+        if is_primary:
+            matched.append((info, False))
+        elif not no_cross_workspace and search_terms:
+            hay = info["title"].lower()
+            if any(t.lower() in hay for t in search_terms):
+                matched.append((info, True))
+            else:
+                try:
+                    u_rows = con.execute(
+                        "SELECT data FROM session_message WHERE session_id = ? AND type = 'user' LIMIT 5",
+                        (sid,),
+                    ).fetchall()
+                except sqlite3.OperationalError:
+                    u_rows = []
+                uhay = " ".join(str(r[0] or "") for r in u_rows).lower()
+                if any(t.lower() in uhay for t in search_terms):
+                    matched.append((info, True))
+
+    total_sub = sum(len(children_edges.get(m[0]["id"], [])) for m in matched)
+    items: list[dict[str, Any]] = []
+    for info, is_xws in matched[:limit]:
+        sid = info["id"]
+        st, _ = parse_opencode_session(sid, info, con, build_events=False)
+        cids = children_edges.get(sid, [])
+        items.append(
+            {
+                "id": sid,
+                "short": shorts[sid],
+                "harness": "opencode",
+                "title": info["title"] if info["title"] != "(untitled)" else (st["first_user"][:72] or "(untitled)"),
+                "db_steps": st["max_step_index"],
+                "cross_workspace": is_xws,
+                "workspace_uris": info["directory"],
+                "last_modified_utc": to_iso_utc(info["updated_at"]),
+                "status": "archived" if info["archived"] else "",
+                "artifacts": [],
+                "children_count": len(cids),
+                "workflow_children_count": 0,
+                "total_subagents": max(len(cids), st["subagent_calls"]),
+                "children": [
+                    {
+                        "id": c,
+                        "short": shorts.get(c, c),
+                        "role": tmap.get(c, {}).get("title") or "subagent",
+                        "steps": 0,
+                        "status": "",
+                        "killed": False,
+                    }
+                    for c in cids
+                ],
+                "swarm_members": {"total": 0, "unkilled": []},
+                "files_edited_count": len(st["files_edited"]),
+                **{k: v for k, v in st.items() if k != "files_edited"},
+            }
+        )
+    return items, len(matched), total_sub
+
+
+def format_opencode_digest(
+    sid: str,
+    tmap: dict[str, dict],
+    children_edges: dict[str, list[str]],
+    con: sqlite3.Connection | None,
+    min_step: int | None,
+    max_step: int | None,
+    max_user_chars: int,
+    max_reply_chars: int,
+    summary: dict | None = None,
+) -> tuple[str, list[str]]:
+    info = tmap[sid]
+    st, events = parse_opencode_session(
+        sid, info, con, min_step, max_step, max_user_chars, max_reply_chars, build_events=True
+    )
+    cids = children_edges.get(sid, [])
+    parts = [
+        f"# Thread {sid[:8]} ({sid}) [opencode]",
+        f"Title: {info['title']} | Workspace: {info['directory']}",
+        f"Store: {opencode_db_path()} (max_step_index={st['max_step_index']}; slice min={min_step} max={max_step})",
+        f"Time(Local): {st['start_local']} -> {st['end_local']} | UserTurns: {st['user_turn_count']} | ToolErr: {st['error_steps']}",
+        f"Models: {st['models']} | Git: commit={st['git']['commit']} push={st['git']['push']} | GPU: {st['gpu']}",
+        *traffic_header(st, summary),
+        f"FilesEdited({len(st['files_edited'])}): {st['files_edited'][:35]}",
+        "Anchor note: cite `step=N` below (OpenCode session_message.seq).",
+        "",
+        "\n\n".join(events),
+    ]
+    if cids:
+        parts.append(f"\n## Subagent Forensics ({len(cids)} child sessions)")
+        for c in cids[:25]:
+            cinfo = tmap.get(c, {"id": c, "title": c[:8], "directory": "", "model": ""})
+            cst, _ = parse_opencode_session(c, cinfo, con, build_events=False)
+            edits_sample = f" edited={[os.path.basename(p) for p in cst['files_edited'][:4]]}" if cst["files_edited"] else ""
+            parts.append(
+                f"  - {c[:8]} [title={cinfo.get('title') or 'subagent'}] max_step={cst['max_step_index']} "
+                f"models={cst['models']} err={cst['error_steps']}{edits_sample}"
+            )
+            if cst["last_assistant"]:
+                parts.append(f"      final: {cst['last_assistant'][:200]}")
+    return "\n".join(parts) + "\n", cids
+
+
+# ---------------------------------------------------------------------------
 # Cross-harness commands: index, digest, workspace
 # ---------------------------------------------------------------------------
 
@@ -1786,12 +2197,29 @@ def detect_cross_harness_sessions(repo: Path, raw_repo: Path | None = None) -> d
         jfiles = list(legacy_codex.rglob("*.jsonl"))
         if jfiles:
             info["codex_legacy_jsonl_sessions"] = len(jfiles)
+    oc_db = opencode_db_path()
+    if oc_db.is_file():
+        con = open_ro_sqlite(oc_db)
+        if con is not None:
+            try:
+                cnt = con.execute(
+                    "SELECT count(*) FROM session_v2 WHERE (parent_id IS NULL OR parent_id = '') AND directory LIKE ?",
+                    (f"%{repo.name}%",),
+                ).fetchone()[0]
+                total = con.execute(
+                    "SELECT count(*) FROM session_v2 WHERE parent_id IS NULL OR parent_id = ''"
+                ).fetchone()[0]
+                info["opencode_sqlite"] = str(oc_db)
+                info["opencode_total_sessions"] = total
+                info["opencode_repo_matched_sessions"] = cnt
+            except sqlite3.OperationalError:
+                pass
     return info
 
 
 def enabled_harnesses(spec: str) -> set[str]:
     if spec in ("auto", "all"):
-        return {"antigravity", "claude", "codex"}
+        return {"antigravity", "claude", "codex", "opencode"}
     return {s.strip().lower() for s in spec.split(",") if s.strip()}
 
 
@@ -1841,7 +2269,19 @@ def cmd_index(args: argparse.Namespace) -> int:
         total_top += top_n
         total_sub += sub_n
 
-    if not all_items and not (AGY_ROOT / "conversation_summaries.db").is_file() and not CLAUDE_PROJECTS.is_dir() and not latest_codex_db("state"):
+    if "opencode" in harnesses:
+        items, top_n, sub_n = index_opencode_threads(ws_filter, args.since, search_terms, args.no_cross_workspace, args.limit)
+        all_items.extend(items)
+        total_top += top_n
+        total_sub += sub_n
+
+    if (
+        not all_items
+        and not (AGY_ROOT / "conversation_summaries.db").is_file()
+        and not CLAUDE_PROJECTS.is_dir()
+        and not latest_codex_db("state")
+        and not opencode_db_path().is_file()
+    ):
         ch = detect_cross_harness_sessions(Path.cwd())
         print(f"NOTE: No local session databases found; cross-harness probe: {json.dumps(ch, ensure_ascii=False)}")
         if args.out:
@@ -1893,7 +2333,7 @@ def cmd_index(args: argparse.Namespace) -> int:
     if has_swm:
         hdr += f" {'Swm':>3}"
     print(hdr + " Title")
-    h_short = {"antigravity": "agy", "claude": "claude", "codex": "codex"}
+    h_short = {"antigravity": "agy", "claude": "claude", "codex": "codex", "opencode": "ocode"}
     for idx, x in enumerate(items, 1):
         win = f"{x['start_local']}->{x['end_local']}" if x["start_local"] else "-"
         tag = ("[XWS] " if x["cross_workspace"] else "") + ("[UNREAD] " if x.get("transcript_unreadable") else "")
@@ -1920,6 +2360,7 @@ def cmd_digest(args: argparse.Namespace) -> int:
     claude_files = list_claude_session_files() if "claude" in harnesses else []
     claude_map = {jf.stem: jf for jf in claude_files}
     _, codex_h_con, codex_tmap, codex_children = load_codex_catalog() if "codex" in harnesses else (None, None, {}, {})
+    oc_con, oc_tmap, oc_children = load_opencode_catalog() if "opencode" in harnesses else (None, {}, {})
 
     queue: list[tuple[str, str, Any]] = []
     seen: set[tuple[str, str]] = set()
@@ -1937,6 +2378,11 @@ def cmd_digest(args: argparse.Namespace) -> int:
                 tid for tid, info in codex_tmap.items() if info["title"].lower() == tok.lower()
             ]
             hits = [("codex", tid, codex_tmap[tid]["title"]) for tid in ids]
+        if not hits and "opencode" in harnesses:
+            ids = match_thread_ids(tok, oc_tmap) or [
+                sid for sid, info in oc_tmap.items() if info["title"].lower() == tok.lower()
+            ]
+            hits = [("opencode", sid, oc_tmap[sid]["title"]) for sid in ids]
         if not hits:
             print(f"WARN: no conversation matched {tok!r}", file=sys.stderr)
         elif len(hits) > 1:
@@ -2022,6 +2468,23 @@ def cmd_digest(args: argparse.Namespace) -> int:
                     if child_id in codex_tmap:
                         ctext, _ = format_codex_digest(
                             child_id, codex_tmap, codex_children, codex_h_con,
+                            None, None, args.max_user_chars, args.max_reply_chars,
+                        )
+                        (cdir / f"{c_idx:02d}_{child_id[:8]}.txt").write_text(ctext, encoding="utf-8")
+                print(f"  + exported {len(child_ids)} child digests under {cdir}")
+        elif harness == "opencode":
+            text, child_ids = format_opencode_digest(
+                cid, oc_tmap, oc_children, oc_con,
+                eff_min, eff_max, args.max_user_chars, args.max_reply_chars, summary,
+            )
+            write_digest(text, f"linked_children={len(child_ids)}")
+            if args.include_children and child_ids:
+                cdir = args.out_dir / f"{prefix}_{cid[:8]}_children"
+                cdir.mkdir(parents=True, exist_ok=True)
+                for c_idx, child_id in enumerate(child_ids, 1):
+                    if child_id in oc_tmap:
+                        ctext, _ = format_opencode_digest(
+                            child_id, oc_tmap, oc_children, oc_con,
                             None, None, args.max_user_chars, args.max_reply_chars,
                         )
                         (cdir / f"{c_idx:02d}_{child_id[:8]}.txt").write_text(ctext, encoding="utf-8")
@@ -2135,7 +2598,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_idx = sub.add_parser("index", help="Index project & cross-workspace sessions across local harnesses")
-    p_idx.add_argument("--harness", default="auto", help="auto/all, or comma-separated: antigravity,claude,codex")
+    p_idx.add_argument("--harness", default="auto", help="auto/all, or comma-separated: antigravity,claude,codex,opencode")
     p_idx.add_argument("--project-id", default=os.environ.get("ANTIGRAVITY_PROJECT_ID", ""))
     p_idx.add_argument(
         "--repo", "--workspace", "--cwd", dest="workspace", default="",
@@ -2149,7 +2612,7 @@ def main() -> int:
     p_idx.add_argument("--out", type=Path, default=None)
 
     p_dig = sub.add_parser("digest", help="Extract step-anchored session digests + child-subagent forensics")
-    p_dig.add_argument("--harness", default="auto", help="auto/all, or comma-separated: antigravity,claude,codex")
+    p_dig.add_argument("--harness", default="auto", help="auto/all, or comma-separated: antigravity,claude,codex,opencode")
     p_dig.add_argument("--threads", required=True, help="Comma-separated thread IDs, unique ID prefixes (as printed by index), or exact titles")
     p_dig.add_argument(
         "--repo", "--workspace", "--cwd", dest="workspace", default="",

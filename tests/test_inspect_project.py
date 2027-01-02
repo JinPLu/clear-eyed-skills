@@ -718,6 +718,123 @@ class InspectProjectUnitTests(unittest.TestCase):
                 expected = ("docs", 2) if layout == "unrelated" else (f"docs/{folder}", 2)
                 self.assertEqual((result["docs"]["root"], result["docs"]["count"]), expected, layout)
 
+    def test_opencode_workspace_index_digest_children_and_traffic(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            oc_dir = tdir / "opencode_data"
+            repo_dir = tdir / "demo-oc"
+            other_dir = tdir / "other-oc"
+            out_dir = tdir / "out"
+            for d in (oc_dir, repo_dir, other_dir, tdir / "agy", tdir / "claude", tdir / "codex"):
+                d.mkdir()
+            subprocess.run(["git", "-C", str(repo_dir), "init", "-q"], check=True)
+
+            db = oc_dir / "opencode.db"
+            con = sqlite3.connect(str(db))
+            con.execute(
+                """CREATE TABLE session_v2 (
+                    id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, title TEXT, model TEXT,
+                    time_created INT, time_updated INT, time_archived INT
+                )"""
+            )
+            con.execute(
+                """CREATE TABLE session_message (
+                    id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INT, time_created INT, data TEXT
+                )"""
+            )
+            con.execute(
+                """CREATE TABLE session_part (
+                    message_id TEXT, session_id TEXT, ordinal INT, type TEXT, call_id TEXT, time_created INT, data TEXT
+                )"""
+            )
+            parent_id = "ses_aaaa1111bbbb2222"
+            child_id = "ses_cccc3333dddd4444"
+            other_id = "ses_eeee5555ffff6666"
+            con.executemany(
+                "INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?)",
+                [
+                    (parent_id, None, str(repo_dir), "OpenCode Audit Session", json.dumps({"providerID": "openai", "id": "gpt-5.4", "variant": "high"}), 1765368000000, 1765368600000, None),
+                    (child_id, parent_id, str(repo_dir), "Explore helper", json.dumps({"providerID": "openai", "id": "gpt-5.4"}), 1765368100000, 1765368200000, None),
+                    (other_id, None, str(other_dir), "Unrelated OpenCode Session", "", 1765368000000, 1765368700000, None),
+                ],
+            )
+            con.executemany(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?)",
+                [
+                    ("m1", parent_id, "user", 1, 1765368000000, json.dumps({"text": "Check why this is broken"})),
+                    ("m2", parent_id, "assistant", 2, 1765368100000, json.dumps({"model": {"providerID": "openai", "id": "gpt-5.4", "variant": "high"}})),
+                    ("m3", parent_id, "assistant", 3, 1765368600000, json.dumps({"model": {"providerID": "openai", "id": "gpt-5.4"}})),
+                    ("cm1", child_id, "assistant", 1, 1765368150000, json.dumps({"model": {"providerID": "openai", "id": "gpt-5.4"}})),
+                    ("om1", other_id, "user", 1, 1765368000000, json.dumps({"text": "Other workspace task"})),
+                ],
+            )
+            con.executemany(
+                "INSERT INTO session_part VALUES (?,?,?,?,?,?,?)",
+                [
+                    ("m2", parent_id, 0, "compaction", "", 1765368090000, json.dumps({"pre_tokens": 120000})),
+                    ("m2", parent_id, 1, "tool", "c1", 1765368100000, json.dumps({"name": "read", "id": "c1", "state": {"status": "completed", "input": {"path": "/demo/app.py"}, "content": [{"type": "text", "text": "x" * 10000}]}})),
+                    ("m2", parent_id, 2, "tool", "c2", 1765368110000, json.dumps({"name": "read", "id": "c2", "state": {"status": "completed", "input": {"path": "/demo/app.py"}, "content": "short"}})),
+                    ("m2", parent_id, 3, "tool", "c3", 1765368120000, json.dumps({"name": "edit", "id": "c3", "state": {"status": "completed", "input": {"path": "/demo/app.py"}, "content": "ok"}})),
+                    ("m2", parent_id, 4, "tool", "c4", 1765368130000, json.dumps({"name": "shell", "id": "c4", "state": {"status": "error", "input": {"command": "git commit -m test && git push"}, "error": "rejected"}})),
+                    ("m2", parent_id, 5, "tool", "c5", 1765368140000, json.dumps({"name": "question", "id": "c5", "state": {"status": "completed", "input": {"questions": [{"question": "Ship fix?"}]}, "content": "No, stop here"}})),
+                    ("m2", parent_id, 6, "tool", "c6", 1765368145000, json.dumps({"name": "subagent", "id": "c6", "state": {"status": "completed", "input": {"agent": "explore", "description": "scan repo"}, "content": "done"}})),
+                    ("m3", parent_id, 0, "text", "", 1765368600000, json.dumps({"text": "OpenCode final audit reply."})),
+                    ("cm1", child_id, 0, "text", "", 1765368150000, json.dumps({"text": "Subagent findings ready."})),
+                ],
+            )
+            con.commit()
+            con.close()
+
+            env = {
+                **os.environ,
+                "AGY_DATA_DIR": str(tdir / "agy"),
+                "CLAUDE_PROJECTS_DIR": str(tdir / "claude"),
+                "CODEX_HOME": str(tdir / "codex"),
+                "OPENCODE_DATA_DIR": str(oc_dir),
+            }
+            cli = [sys.executable, str(SCRIPT_PATH)]
+
+            ws_json = out_dir / "ws.json"
+            subprocess.run(cli + ["workspace", "--repo", str(repo_dir), "--out", str(ws_json)], env=env, check=True, capture_output=True, text=True)
+            ws_data = json.loads(ws_json.read_text(encoding="utf-8"))
+            self.assertEqual(ws_data["cross_harness"]["opencode_total_sessions"], 2)
+            self.assertEqual(ws_data["cross_harness"]["opencode_repo_matched_sessions"], 1)
+
+            idx_json = out_dir / "idx.json"
+            p_idx = subprocess.run(cli + ["index", "--harness", "opencode", "--workspace", str(repo_dir), "--out", str(idx_json)], env=env, check=True, capture_output=True, text=True)
+            idx_data = json.loads(idx_json.read_text(encoding="utf-8"))
+            self.assertEqual([t["id"] for t in idx_data["threads"]], [parent_id])
+            thread = idx_data["threads"][0]
+            self.assertEqual(thread["harness"], "opencode")
+            self.assertEqual(thread["children_count"], 1)
+            self.assertEqual(thread["compactions"], 1)
+            self.assertEqual(thread["repeated_reads"], 1)
+            self.assertEqual(thread["large_tool_outputs"], 1)
+            self.assertEqual(thread["error_steps"], 1)
+            self.assertEqual(thread["git"], {"commit": 1, "push": 1})
+            self.assertEqual(thread["user_turn_count"], 2)
+            self.assertEqual(thread["correction_count"], 2)
+            self.assertIn("ocode", p_idx.stdout)
+
+            dig_dir = out_dir / "digests"
+            subprocess.run(
+                cli + ["digest", "--harness", "opencode", "--threads", thread["short"], "--include-children", "--out-dir", str(dig_dir)],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            parent_txt = (dig_dir / f"01_{parent_id[:8]}.txt").read_text(encoding="utf-8")
+            self.assertIn("[opencode]", parent_txt)
+            self.assertIn("edit(app.py)", parent_txt)
+            self.assertIn("question(Ship fix?)", parent_txt)
+            self.assertIn("USER_CHOICE]\nNo, stop here", parent_txt)
+            self.assertIn("TOOL_ERROR] shell: rejected", parent_txt)
+            self.assertIn("OpenCode final audit reply.", parent_txt)
+            self.assertIn("Subagent Forensics (1 child sessions)", parent_txt)
+            child_txt = (dig_dir / f"01_{parent_id[:8]}_children" / f"01_{child_id[:8]}.txt").read_text(encoding="utf-8")
+            self.assertIn("Subagent findings ready.", child_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

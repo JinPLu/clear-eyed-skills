@@ -6,6 +6,16 @@ A short, user-facing history of how **Clear-Eyed Skills** evolved from a paper-r
 
 ---
 
+## [v5.1.0](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v5.1.0) — 2027-01-02
+*First-class OpenCode V2 session forensics and XDG skill discovery.*
+
+- **OpenCode SQLite adapter in `scripts/inspect_project.py`:** Added a strictly read-only OpenCode V2 adapter (`$OPENCODE_DATA_DIR/opencode.db` / `$XDG_DATA_HOME/opencode/opencode.db`, respecting `OPENCODE_DB`) across `workspace`, `index`, and `digest`, including `parent_id` child subagent forensics (`--include-children`), `question` user-choice extraction, `edit`/`write`/`shell`/`read`/`compaction` parsing, and repeated-read / large-output traffic counters.
+- **OpenCode installer discovery (`scripts/install_skills.py`):** Respects `$XDG_CONFIG_HOME/opencode/skills` (default `~/.config/opencode/skills`) and automatically discovers fresh OpenCode installations whose config directory exists before `skills/` is created.
+- **Docs & tests:** Updated `README.md` and `README_ZH.md` with OpenCode badge, `@clear-eyed-*` invocation, OpenCode `policies` read-only guidance, and `inspect_project.py` coverage; added unit tests in `tests/test_inspect_project.py` and `tests/test_install_and_flags.py`.
+- **Verification:** `python3 scripts/sync_skills.py --check` passed (46 unit tests, sync, metadata, hygiene, and eval checks), and live read-only `workspace` / `index --harness opencode` checks verified against OpenCode v2.7.0 SQLite data.
+
+---
+
 ## [v5.0.0](https://github.com/JinPLu/clear-eyed-skills/releases/tag/v5.0.0) — 2026-12-28
 *Frontier-model consolidation from 4 skills to 2 adaptive skills.*
 
